@@ -760,6 +760,7 @@ def validation_diagnostics(
         device=experiment["device"],
         use_lambda=use_lambda,
         epoch=epoch,
+        metric_mode="final",
     )
     uniform_overall, uniform_by_strategy = evaluate_action_loss(
         model=model,
@@ -769,8 +770,9 @@ def validation_diagnostics(
         use_lambda=use_lambda,
         epoch=epoch,
         uniform_baseline=True,
+        metric_mode="final",
     )
-    loss_weights = loss_weights_for_epoch(experiment["config"]["train"], epoch)
+    loss_weights = final_loss_weights(experiment["config"]["train"])
     surrogate_weight = float(loss_weights.get("surrogate", loss_weights.get("mse", 1.0)))
     distribution_weight = float(loss_weights.get("distribution", loss_weights.get("kl", 0.0)))
 

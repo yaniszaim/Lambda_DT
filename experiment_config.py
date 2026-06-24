@@ -108,7 +108,7 @@ BASE_CONFIG = {
         "loss_curriculum": {
             "enabled": True,
             "schedule": "cosine",
-            "transition_epochs": 120,
+            "transition_epochs": 30,
             "start_surrogate": 1.0,
             "end_surrogate": 0.2,
             "start_distribution": 0.0,
@@ -120,7 +120,8 @@ BASE_CONFIG = {
         },
         "early_stopping": {
             "enabled": True,
-            "patience": 40,
+            "patience": 50,
+            "min_epochs": 80,
             "min_delta": 0.00001,
         },
         "sampling": {
