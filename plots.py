@@ -84,11 +84,31 @@ def plot_risk_return_frontier(metrics: pd.DataFrame, destination: str | Path | N
 def plot_cumulative_returns(results: list[dict[str, object]], destination: str | Path | None = None) -> plt.Figure:
     sns.set_theme(style="whitegrid")
 
+    if not results:
+        raise ValueError("No backtest results were provided for the cumulative-return plot.")
+
     figure, axis = plt.subplots(figsize=(10, 6))
+    label_counts: dict[str, int] = {}
+    plotted = 0
     for result in results:
+        if "daily_returns" not in result:
+            continue
+
+        base_label = str(result.get("model_name", f"series_{plotted + 1}"))
+        label_counts[base_label] = label_counts.get(base_label, 0) + 1
+        label = base_label if label_counts[base_label] == 1 else f"{base_label}_{label_counts[base_label]}"
+
         returns = pd.Series(result["daily_returns"])
+        returns = pd.to_numeric(returns, errors="coerce").dropna()
+        if returns.empty:
+            continue
+
         wealth = (1.0 + returns).cumprod()
-        axis.plot(wealth.index, wealth.values, label=str(result["model_name"]), linewidth=1.8)
+        axis.plot(wealth.index, wealth.values, label=label, linewidth=1.8)
+        plotted += 1
+
+    if plotted == 0:
+        raise ValueError("Backtest results did not contain any numeric daily return series to plot.")
 
     axis.set_title("Backtest Cumulative Wealth")
     axis.set_xlabel("Date")
