@@ -16,9 +16,19 @@ def normalize_long_only(weights: np.ndarray) -> np.ndarray:
 
 def softmax_weights(scores: np.ndarray, temperature: float = 6.0) -> np.ndarray:
     scaled = np.asarray(scores, dtype=float) * temperature
+    scaled = np.nan_to_num(scaled, nan=0.0, posinf=0.0, neginf=0.0)
     scaled -= scaled.max()
     weights = np.exp(scaled)
     return normalize_long_only(weights)
+
+
+def top_k_normalize(scores: np.ndarray, top_k: int | None = None) -> np.ndarray:
+    scores = np.nan_to_num(np.asarray(scores, dtype=float), nan=0.0, posinf=0.0, neginf=0.0)
+    positive = np.clip(scores, 0.0, None)
+    if top_k is not None and 0 < top_k < len(positive):
+        threshold_indices = np.argpartition(positive, -top_k)[:-top_k]
+        positive[threshold_indices] = 0.0
+    return normalize_long_only(positive)
 
 
 def equal_weight_strategy(index: pd.Index, n_assets: int, **_: Any) -> pd.DataFrame:
@@ -76,6 +86,8 @@ def mean_variance_strategy(
     returns: pd.DataFrame,
     window: int,
     risk_aversion: float = 4.0,
+    method: str = "diagonal",
+    top_k: int | None = 75,
     **_: Any,
 ) -> pd.DataFrame:
     weights = []
@@ -88,10 +100,15 @@ def mean_variance_strategy(
             weights.append(fallback)
             continue
         mu = trailing.mean().to_numpy() * 252.0
-        covariance = trailing.cov().to_numpy() * 252.0
-        covariance += np.eye(n_assets) * 1e-4
-        raw = np.linalg.pinv(covariance) @ mu / max(risk_aversion, 1e-6)
-        weights.append(normalize_long_only(raw))
+        if method == "full" and n_assets <= max(100, len(trailing) * 2):
+            covariance = trailing.cov().to_numpy() * 252.0
+            covariance += np.eye(n_assets) * 1e-4
+            raw = np.linalg.pinv(covariance) @ mu / max(risk_aversion, 1e-6)
+            weights.append(normalize_long_only(raw))
+        else:
+            variance = np.square(trailing.std().to_numpy()) * 252.0
+            raw = mu / np.clip(variance * max(risk_aversion, 1e-6), 1e-6, None)
+            weights.append(top_k_normalize(raw, top_k=top_k))
 
     return pd.DataFrame(weights, index=index, columns=returns.columns)
 
@@ -123,9 +140,10 @@ def low_volatility_strategy(
     index: pd.Index,
     returns: pd.DataFrame,
     window: int,
+    power: float = 2.0,
     **kwargs: Any,
 ) -> pd.DataFrame:
-    return risk_parity_strategy(index=index, returns=returns, window=window, power=2.0, **kwargs)
+    return risk_parity_strategy(index=index, returns=returns, window=window, power=power, **kwargs)
 
 
 def empirical_lambda_labels(
@@ -159,26 +177,57 @@ def _build_strategy_weights(
     trailing_returns: pd.DataFrame,
     config: dict[str, Any],
     seed_offset: int = 0,
+    variant: dict[str, Any] | None = None,
 ) -> pd.DataFrame:
     strategy = STRATEGY_REGISTRY[strategy_name]
     n_assets = prices.shape[1]
+    variant = variant or {}
 
     if strategy_name == "equal_weight":
         weights = strategy(index=index, n_assets=n_assets)
         weights.columns = prices.columns
     elif strategy_name == "buy_and_hold":
-        weights = strategy(index=index, prices=prices, lookback=config["mean_variance_window"])
+        weights = strategy(
+            index=index,
+            prices=prices,
+            lookback=int(variant.get("lookback", config["mean_variance_window"])),
+        )
     elif strategy_name == "random_long_only":
         weights = strategy(
             index=index,
             n_assets=n_assets,
-            rebalance_window=int(config["random_rebalance_window"]),
-            seed=seed_offset,
+            rebalance_window=int(variant.get("rebalance_window", config["random_rebalance_window"])),
+            seed=int(variant.get("seed", seed_offset)),
         )
     elif strategy_name == "momentum":
-        weights = strategy(index=index, prices=prices, lookback=int(config["momentum_lookback"]))
+        weights = strategy(
+            index=index,
+            prices=prices,
+            lookback=int(variant.get("lookback", config["momentum_lookback"])),
+        )
     elif strategy_name == "mean_variance":
-        weights = strategy(index=index, returns=trailing_returns, window=int(config["mean_variance_window"]))
+        weights = strategy(
+            index=index,
+            returns=trailing_returns,
+            window=int(variant.get("window", config["mean_variance_window"])),
+            risk_aversion=float(variant.get("risk_aversion", 4.0)),
+            method=str(config.get("mean_variance_method", "diagonal")),
+            top_k=int(variant.get("top_k", config.get("mean_variance_top_k", 75))),
+        )
+    elif strategy_name == "risk_parity":
+        weights = strategy(
+            index=index,
+            returns=trailing_returns,
+            window=int(variant.get("window", config["risk_window"])),
+            power=float(variant.get("power", 1.0)),
+        )
+    elif strategy_name == "low_volatility":
+        weights = strategy(
+            index=index,
+            returns=trailing_returns,
+            window=int(variant.get("window", config["risk_window"])),
+            power=float(variant.get("power", 2.0)),
+        )
     else:
         weights = strategy(index=index, returns=trailing_returns, window=int(config["risk_window"]))
 
@@ -187,6 +236,67 @@ def _build_strategy_weights(
     normalized.columns = prices.columns
     normalized.index = index
     return normalized
+
+
+def _as_list(config: dict[str, Any], plural_key: str, singular_key: str) -> list[Any]:
+    if plural_key in config:
+        return list(config[plural_key])
+    return [config[singular_key]]
+
+
+def _variant_id_parts(variant: dict[str, Any]) -> str:
+    if not variant:
+        return ""
+    parts = []
+    for key in sorted(variant):
+        value = variant[key]
+        if isinstance(value, float):
+            value = f"{value:g}"
+        parts.append(f"{key}-{value}")
+    return "_" + "_".join(parts)
+
+
+def _strategy_variants(strategy_name: str, config: dict[str, Any]) -> list[dict[str, Any]]:
+    if strategy_name == "equal_weight":
+        return [{}]
+    if strategy_name == "buy_and_hold":
+        return [{"lookback": lookback} for lookback in _as_list(config, "buy_and_hold_lookbacks", "mean_variance_window")]
+    if strategy_name == "random_long_only":
+        variants = []
+        windows = _as_list(config, "random_rebalance_windows", "random_rebalance_window")
+        copies = int(config["random_long_only_copies"])
+        for window in windows:
+            for copy_idx in range(copies):
+                variants.append(
+                    {
+                        "rebalance_window": window,
+                        "copy": copy_idx,
+                        "seed": 10_000 + int(window) * 100 + copy_idx,
+                    }
+                )
+        return variants
+    if strategy_name == "momentum":
+        return [{"lookback": lookback} for lookback in _as_list(config, "momentum_lookbacks", "momentum_lookback")]
+    if strategy_name == "mean_variance":
+        variants = []
+        for window in _as_list(config, "mean_variance_windows", "mean_variance_window"):
+            for top_k in _as_list(config, "mean_variance_top_ks", "mean_variance_top_k"):
+                for risk_aversion in config.get("mean_variance_risk_aversions", [4.0]):
+                    variants.append({"window": window, "top_k": top_k, "risk_aversion": risk_aversion})
+        return variants
+    if strategy_name == "risk_parity":
+        return [
+            {"window": window, "power": power}
+            for window in _as_list(config, "risk_windows", "risk_window")
+            for power in config.get("risk_parity_powers", [1.0])
+        ]
+    if strategy_name == "low_volatility":
+        return [
+            {"window": window, "power": power}
+            for window in _as_list(config, "risk_windows", "risk_window")
+            for power in config.get("low_volatility_powers", [2.0])
+        ]
+    return [{}]
 
 
 def generate_strategy_trajectories(
@@ -205,16 +315,18 @@ def generate_strategy_trajectories(
     strategy_lambdas = config["strategy_lambdas"]
 
     for strategy_name in config["strategies"]:
-        copies = int(config["random_long_only_copies"]) if strategy_name == "random_long_only" else 1
-        for copy_idx in range(copies):
-            strategy_id = f"{strategy_name}_{copy_idx}" if copies > 1 else strategy_name
+        for variant_index, variant in enumerate(_strategy_variants(strategy_name, config)):
+            strategy_id = f"{strategy_name}{_variant_id_parts(variant)}"
+            if strategy_id == strategy_name and variant_index > 0:
+                strategy_id = f"{strategy_name}_{variant_index}"
             weights = _build_strategy_weights(
                 strategy_name=strategy_name,
                 index=states.index,
                 prices=prices,
                 trailing_returns=trailing_returns,
                 config=config,
-                seed_offset=copy_idx + 11,
+                seed_offset=variant_index + 11,
+                variant=variant,
             )
             weights.index = states.index
             rewards = (weights * forward_returns).sum(axis=1)
@@ -234,6 +346,7 @@ def generate_strategy_trajectories(
                 {
                     "id": strategy_id,
                     "strategy_name": strategy_name,
+                    "variant": variant,
                     "dates": states.index.to_numpy(),
                     "states": states.to_numpy(dtype=np.float32),
                     "actions": weights.to_numpy(dtype=np.float32),

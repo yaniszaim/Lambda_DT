@@ -86,6 +86,11 @@ class TrajectoryDataset(Dataset[dict[str, torch.Tensor]]):
         self.context_length = context_length
         self.normalizer = normalizer or fit_normalizer(trajectories)
         self.sample_stride = max(1, sample_stride)
+        self.strategy_names = sorted({str(trajectory["strategy_name"]) for trajectory in trajectories})
+        self.strategy_name_to_index = {
+            strategy_name: strategy_index
+            for strategy_index, strategy_name in enumerate(self.strategy_names)
+        }
         self.samples = []
         for trajectory_index, trajectory in enumerate(trajectories):
             endpoints = list(range(0, len(trajectory["states"]), self.sample_stride))
@@ -137,6 +142,12 @@ class TrajectoryDataset(Dataset[dict[str, torch.Tensor]]):
             "lambdas": np.vstack([scalar_pad, lambdas.astype(np.float32)]),
             "timesteps": np.concatenate([timestep_pad, timesteps]),
             "attention_mask": np.concatenate([mask_pad, np.ones(seq_len, dtype=np.float32)]),
+            "trajectory_index": np.asarray(trajectory_index, dtype=np.int64),
+            "strategy_index": np.asarray(
+                self.strategy_name_to_index[str(trajectory["strategy_name"])],
+                dtype=np.int64,
+            ),
+            "end_step": np.asarray(end_step, dtype=np.int64),
         }
 
         return {key: torch.tensor(value) for key, value in batch.items()}
