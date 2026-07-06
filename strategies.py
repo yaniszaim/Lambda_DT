@@ -311,7 +311,7 @@ def generate_strategy_trajectories(
     trailing_returns = bundle["trailing_returns"].loc[states.index]
 
     trajectories: list[dict[str, Any]] = []
-    lambda_mode = config.get("lambda_label_mode", "synthetic")
+    lambda_mode = str(config.get("lambda_label_mode", "synthetic")).lower()
     strategy_lambdas = config["strategy_lambdas"]
 
     for strategy_name in config["strategies"]:
@@ -339,14 +339,23 @@ def generate_strategy_trajectories(
                     lambda_values=list(config["empirical_lambda_values"]),
                     window=int(config["empirical_window"]),
                 )
-            else:
+            elif lambda_mode in {"synthetic", "trajectory_synthetic", "strategy", "strategy_constant"}:
                 lambdas = np.full(len(rewards), float(strategy_lambdas[strategy_name]), dtype=float)
+            else:
+                raise ValueError(
+                    "Unsupported lambda_label_mode. Use 'trajectory_synthetic' for one "
+                    "strategy-level lambda per trajectory, or 'empirical' for step-wise labels."
+                )
+
+            trajectory_lambda = float(lambdas[0]) if np.allclose(lambdas, lambdas[0]) else np.nan
 
             trajectories.append(
                 {
                     "id": strategy_id,
                     "strategy_name": strategy_name,
                     "variant": variant,
+                    "lambda_label_mode": lambda_mode,
+                    "trajectory_lambda": trajectory_lambda,
                     "dates": states.index.to_numpy(),
                     "states": states.to_numpy(dtype=np.float32),
                     "actions": weights.to_numpy(dtype=np.float32),

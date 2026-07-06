@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
@@ -13,13 +13,13 @@ import torch.nn.functional as F
 from torch import nn
 from torch.utils.data import DataLoader, Subset, WeightedRandomSampler
 
-from backtest import run_lambda_dt_backtests, run_standard_dt_backtests
+from backtest import backtest_model, resolve_target_rtg, run_lambda_dt_backtests, run_standard_dt_backtests
 from data_download import prepare_price_data
 from dataset import TrajectoryDataset
 from decision_transformer import DecisionTransformer, DecisionTransformerConfig
 from features import build_feature_bundle
 from lambda_decision_transformer import LambdaDecisionTransformer
-from metrics import results_to_metrics_table
+from metrics import compute_performance_metrics, compute_policy_diagnostics, results_to_metrics_table, results_to_policy_diagnostics_table
 from strategies import generate_strategy_trajectories
 from utils import ensure_dir, resolve_device, set_seed
 
@@ -459,6 +459,50 @@ def build_dataloaders(
     return train_loader, val_loader
 
 
+def standard_dt_test_snapshot(
+    model: nn.Module,
+    experiment: dict[str, Any],
+    epoch: int,
+) -> dict[str, float]:
+    split_config = experiment["config"]["split"]
+    target_rtg = resolve_target_rtg(
+        trajectories=experiment["trajectories"],
+        backtest_config=experiment["config"]["backtest"],
+    )
+    result = backtest_model(
+        model=model,
+        bundle=experiment["bundle"],
+        normalizer=experiment["dataset"].normalizer,
+        config=experiment["config"],
+        start_date=split_config["test_start_date"],
+        end_date=experiment["bundle"]["states"].index.max().strftime("%Y-%m-%d"),
+        target_rtg=target_rtg,
+        device=experiment["device"],
+        model_name="standard_dt",
+        family="standard_dt",
+        lambda_value=None,
+    )
+    performance = compute_performance_metrics(result["daily_returns"])
+    policy = compute_policy_diagnostics(result["weights"])
+    return {
+        "test_epoch": float(epoch),
+        **{f"test_{key}": value for key, value in performance.items()},
+        **{f"test_policy_{key}": value for key, value in policy.items()},
+    }
+
+
+def should_run_on_the_fly_test(train_config: dict[str, Any], epoch: int, final_epoch: int) -> bool:
+    test_config = train_config.get("on_the_fly_test", {})
+    if not test_config.get("enabled", False):
+        return False
+    if epoch == 0:
+        return bool(test_config.get("include_epoch0", True))
+    start_epoch = int(test_config.get("start_epoch", 1))
+    interval = max(1, int(test_config.get("interval", 50)))
+    include_final = bool(test_config.get("include_final", True))
+    return epoch >= start_epoch and (epoch % interval == 0 or (include_final and epoch == final_epoch))
+
+
 def train_single_model(
     model: nn.Module,
     train_loader: DataLoader,
@@ -466,6 +510,7 @@ def train_single_model(
     config: dict[str, Any],
     device: torch.device,
     use_lambda: bool,
+    test_evaluator: Callable[[nn.Module, int], dict[str, float]] | None = None,
 ) -> tuple[nn.Module, list[dict[str, float]]]:
     optimizer = torch.optim.AdamW(
         model.parameters(),
@@ -504,6 +549,7 @@ def train_single_model(
     best_state = deepcopy(model.state_dict())
     best_val_loss = float("inf")
     epochs_without_improvement = 0
+    final_epoch = int(config["epochs"])
 
     model.to(device)
     initial_loss_weights = loss_weights_for_epoch(config, 1)
@@ -528,53 +574,54 @@ def train_single_model(
         metric_mode="final",
     )
     best_val_loss = initial_fixed_val["loss"]
-    history.append(
-        {
-            "epoch": 0,
-            "train_loss": float("nan"),
-            "val_loss": initial_fixed_val["loss"],
-            "train_curriculum_loss": float("nan"),
-            "val_curriculum_loss": initial_curriculum_val["loss"],
-            "train_surrogate_loss": float("nan"),
-            "val_surrogate_loss": initial_fixed_val["surrogate_loss"],
-            "train_mse_loss": float("nan"),
-            "val_mse_loss": initial_fixed_val["mse_loss"],
-            "train_distribution_loss": float("nan"),
-            "val_distribution_loss": initial_fixed_val["distribution_loss"],
-            "train_entropy": float("nan"),
-            "val_entropy": initial_fixed_val["entropy"],
-            "train_entropy_penalty": float("nan"),
-            "val_entropy_penalty": initial_fixed_val["entropy_penalty"],
-            "train_curriculum_surrogate_loss": float("nan"),
-            "val_curriculum_surrogate_loss": initial_curriculum_val["surrogate_loss"],
-            "train_curriculum_mse_loss": float("nan"),
-            "val_curriculum_mse_loss": initial_curriculum_val["mse_loss"],
-            "train_curriculum_distribution_loss": float("nan"),
-            "val_curriculum_distribution_loss": initial_curriculum_val["distribution_loss"],
-            "train_curriculum_entropy": float("nan"),
-            "val_curriculum_entropy": initial_curriculum_val["entropy"],
-            "train_curriculum_entropy_penalty": float("nan"),
-            "val_curriculum_entropy_penalty": initial_curriculum_val["entropy_penalty"],
-            "learning_rate": float(optimizer.param_groups[0]["lr"]),
-            "surrogate_weight": float(initial_loss_weights.get("surrogate", initial_loss_weights.get("mse", 0.0))),
-            "mse_weight": float(initial_loss_weights.get("mse", 0.0)),
-            "distribution_weight": float(initial_loss_weights.get("distribution", initial_loss_weights.get("kl", 0.0))),
-            "entropy_weight": float(initial_loss_weights.get("entropy", 0.0)),
-            "label_smoothing": float(label_smoothing_for_epoch(config, 1)),
-            "selection_surrogate_weight": float(fixed_loss_weights.get("surrogate", fixed_loss_weights.get("mse", 0.0))),
-            "selection_distribution_weight": float(
-                fixed_loss_weights.get("distribution", fixed_loss_weights.get("kl", 0.0))
-            ),
-            "selection_entropy_weight": float(fixed_loss_weights.get("entropy", 0.0)),
-            "selection_label_smoothing": float(fixed_label_smoothing),
-            "selection_metric": initial_fixed_val["loss"],
-            "curriculum_progress": float(initial_loss_weights.get("curriculum_progress", 1.0)),
-            "epochs_without_improvement": 0.0,
-            "early_stopped": 0.0,
-        }
-    )
+    initial_row = {
+        "epoch": 0,
+        "train_loss": float("nan"),
+        "val_loss": initial_fixed_val["loss"],
+        "train_curriculum_loss": float("nan"),
+        "val_curriculum_loss": initial_curriculum_val["loss"],
+        "train_surrogate_loss": float("nan"),
+        "val_surrogate_loss": initial_fixed_val["surrogate_loss"],
+        "train_mse_loss": float("nan"),
+        "val_mse_loss": initial_fixed_val["mse_loss"],
+        "train_distribution_loss": float("nan"),
+        "val_distribution_loss": initial_fixed_val["distribution_loss"],
+        "train_entropy": float("nan"),
+        "val_entropy": initial_fixed_val["entropy"],
+        "train_entropy_penalty": float("nan"),
+        "val_entropy_penalty": initial_fixed_val["entropy_penalty"],
+        "train_curriculum_surrogate_loss": float("nan"),
+        "val_curriculum_surrogate_loss": initial_curriculum_val["surrogate_loss"],
+        "train_curriculum_mse_loss": float("nan"),
+        "val_curriculum_mse_loss": initial_curriculum_val["mse_loss"],
+        "train_curriculum_distribution_loss": float("nan"),
+        "val_curriculum_distribution_loss": initial_curriculum_val["distribution_loss"],
+        "train_curriculum_entropy": float("nan"),
+        "val_curriculum_entropy": initial_curriculum_val["entropy"],
+        "train_curriculum_entropy_penalty": float("nan"),
+        "val_curriculum_entropy_penalty": initial_curriculum_val["entropy_penalty"],
+        "learning_rate": float(optimizer.param_groups[0]["lr"]),
+        "surrogate_weight": float(initial_loss_weights.get("surrogate", initial_loss_weights.get("mse", 0.0))),
+        "mse_weight": float(initial_loss_weights.get("mse", 0.0)),
+        "distribution_weight": float(initial_loss_weights.get("distribution", initial_loss_weights.get("kl", 0.0))),
+        "entropy_weight": float(initial_loss_weights.get("entropy", 0.0)),
+        "label_smoothing": float(label_smoothing_for_epoch(config, 1)),
+        "selection_surrogate_weight": float(fixed_loss_weights.get("surrogate", fixed_loss_weights.get("mse", 0.0))),
+        "selection_distribution_weight": float(
+            fixed_loss_weights.get("distribution", fixed_loss_weights.get("kl", 0.0))
+        ),
+        "selection_entropy_weight": float(fixed_loss_weights.get("entropy", 0.0)),
+        "selection_label_smoothing": float(fixed_label_smoothing),
+        "selection_metric": initial_fixed_val["loss"],
+        "curriculum_progress": float(initial_loss_weights.get("curriculum_progress", 1.0)),
+        "epochs_without_improvement": 0.0,
+        "early_stopped": 0.0,
+    }
+    if test_evaluator is not None and should_run_on_the_fly_test(config, epoch=0, final_epoch=final_epoch):
+        initial_row.update(test_evaluator(model, 0))
+    history.append(initial_row)
 
-    for epoch in range(1, int(config["epochs"]) + 1):
+    for epoch in range(1, final_epoch + 1):
         loss_weights = loss_weights_for_epoch(config, epoch)
         model.train()
         train_curriculum_components: list[dict[str, float]] = []
@@ -630,51 +677,52 @@ def train_single_model(
         train_loss = mean_component(train_fixed_components, "loss")
         train_curriculum_loss = mean_component(train_curriculum_components, "loss")
         validation_loss = val_fixed_overall["loss"]
-        history.append(
-            {
-                "epoch": epoch,
-                "train_loss": train_loss,
-                "val_loss": validation_loss,
-                "train_curriculum_loss": train_curriculum_loss,
-                "val_curriculum_loss": val_curriculum_overall["loss"],
-                "train_surrogate_loss": mean_component(train_fixed_components, "surrogate_loss"),
-                "val_surrogate_loss": val_fixed_overall["surrogate_loss"],
-                "train_mse_loss": mean_component(train_fixed_components, "mse_loss"),
-                "val_mse_loss": val_fixed_overall["mse_loss"],
-                "train_distribution_loss": mean_component(train_fixed_components, "distribution_loss"),
-                "val_distribution_loss": val_fixed_overall["distribution_loss"],
-                "train_entropy": mean_component(train_fixed_components, "entropy"),
-                "val_entropy": val_fixed_overall["entropy"],
-                "train_entropy_penalty": mean_component(train_fixed_components, "entropy_penalty"),
-                "val_entropy_penalty": val_fixed_overall["entropy_penalty"],
-                "train_curriculum_surrogate_loss": mean_component(train_curriculum_components, "surrogate_loss"),
-                "val_curriculum_surrogate_loss": val_curriculum_overall["surrogate_loss"],
-                "train_curriculum_mse_loss": mean_component(train_curriculum_components, "mse_loss"),
-                "val_curriculum_mse_loss": val_curriculum_overall["mse_loss"],
-                "train_curriculum_distribution_loss": mean_component(train_curriculum_components, "distribution_loss"),
-                "val_curriculum_distribution_loss": val_curriculum_overall["distribution_loss"],
-                "train_curriculum_entropy": mean_component(train_curriculum_components, "entropy"),
-                "val_curriculum_entropy": val_curriculum_overall["entropy"],
-                "train_curriculum_entropy_penalty": mean_component(train_curriculum_components, "entropy_penalty"),
-                "val_curriculum_entropy_penalty": val_curriculum_overall["entropy_penalty"],
-                "learning_rate": float(optimizer.param_groups[0]["lr"]),
-                "surrogate_weight": float(loss_weights.get("surrogate", loss_weights.get("mse", 0.0))),
-                "mse_weight": float(loss_weights.get("mse", 0.0)),
-                "distribution_weight": float(loss_weights.get("distribution", loss_weights.get("kl", 0.0))),
-                "entropy_weight": float(loss_weights.get("entropy", 0.0)),
-                "label_smoothing": float(label_smoothing_for_epoch(config, epoch)),
-                "selection_surrogate_weight": float(fixed_loss_weights.get("surrogate", fixed_loss_weights.get("mse", 0.0))),
-                "selection_distribution_weight": float(
-                    fixed_loss_weights.get("distribution", fixed_loss_weights.get("kl", 0.0))
-                ),
-                "selection_entropy_weight": float(fixed_loss_weights.get("entropy", 0.0)),
-                "selection_label_smoothing": float(fixed_label_smoothing),
-                "selection_metric": validation_loss,
-                "curriculum_progress": float(loss_weights.get("curriculum_progress", 1.0)),
-                "epochs_without_improvement": float(epochs_without_improvement),
-                "early_stopped": 0.0,
-            }
-        )
+        row = {
+            "epoch": epoch,
+            "train_loss": train_loss,
+            "val_loss": validation_loss,
+            "train_curriculum_loss": train_curriculum_loss,
+            "val_curriculum_loss": val_curriculum_overall["loss"],
+            "train_surrogate_loss": mean_component(train_fixed_components, "surrogate_loss"),
+            "val_surrogate_loss": val_fixed_overall["surrogate_loss"],
+            "train_mse_loss": mean_component(train_fixed_components, "mse_loss"),
+            "val_mse_loss": val_fixed_overall["mse_loss"],
+            "train_distribution_loss": mean_component(train_fixed_components, "distribution_loss"),
+            "val_distribution_loss": val_fixed_overall["distribution_loss"],
+            "train_entropy": mean_component(train_fixed_components, "entropy"),
+            "val_entropy": val_fixed_overall["entropy"],
+            "train_entropy_penalty": mean_component(train_fixed_components, "entropy_penalty"),
+            "val_entropy_penalty": val_fixed_overall["entropy_penalty"],
+            "train_curriculum_surrogate_loss": mean_component(train_curriculum_components, "surrogate_loss"),
+            "val_curriculum_surrogate_loss": val_curriculum_overall["surrogate_loss"],
+            "train_curriculum_mse_loss": mean_component(train_curriculum_components, "mse_loss"),
+            "val_curriculum_mse_loss": val_curriculum_overall["mse_loss"],
+            "train_curriculum_distribution_loss": mean_component(train_curriculum_components, "distribution_loss"),
+            "val_curriculum_distribution_loss": val_curriculum_overall["distribution_loss"],
+            "train_curriculum_entropy": mean_component(train_curriculum_components, "entropy"),
+            "val_curriculum_entropy": val_curriculum_overall["entropy"],
+            "train_curriculum_entropy_penalty": mean_component(train_curriculum_components, "entropy_penalty"),
+            "val_curriculum_entropy_penalty": val_curriculum_overall["entropy_penalty"],
+            "learning_rate": float(optimizer.param_groups[0]["lr"]),
+            "surrogate_weight": float(loss_weights.get("surrogate", loss_weights.get("mse", 0.0))),
+            "mse_weight": float(loss_weights.get("mse", 0.0)),
+            "distribution_weight": float(loss_weights.get("distribution", loss_weights.get("kl", 0.0))),
+            "entropy_weight": float(loss_weights.get("entropy", 0.0)),
+            "label_smoothing": float(label_smoothing_for_epoch(config, epoch)),
+            "selection_surrogate_weight": float(fixed_loss_weights.get("surrogate", fixed_loss_weights.get("mse", 0.0))),
+            "selection_distribution_weight": float(
+                fixed_loss_weights.get("distribution", fixed_loss_weights.get("kl", 0.0))
+            ),
+            "selection_entropy_weight": float(fixed_loss_weights.get("entropy", 0.0)),
+            "selection_label_smoothing": float(fixed_label_smoothing),
+            "selection_metric": validation_loss,
+            "curriculum_progress": float(loss_weights.get("curriculum_progress", 1.0)),
+            "epochs_without_improvement": float(epochs_without_improvement),
+            "early_stopped": 0.0,
+        }
+        if test_evaluator is not None and should_run_on_the_fly_test(config, epoch=epoch, final_epoch=final_epoch):
+            row.update(test_evaluator(model, epoch))
+        history.append(row)
 
         if validation_loss < best_val_loss - early_stopping_min_delta:
             best_val_loss = validation_loss
@@ -844,6 +892,7 @@ def validation_diagnostics(
 
 
 def train_standard_dt(experiment: dict[str, Any]) -> dict[str, Any]:
+    test_evaluator = lambda model, epoch: standard_dt_test_snapshot(model, experiment, epoch)
     model, history = train_single_model(
         model=DecisionTransformer(experiment["model_config"]),
         train_loader=experiment["train_loader"],
@@ -851,6 +900,7 @@ def train_standard_dt(experiment: dict[str, Any]) -> dict[str, Any]:
         config=experiment["config"]["train"],
         device=experiment["device"],
         use_lambda=False,
+        test_evaluator=test_evaluator,
     )
     trained = {
         **experiment,
@@ -903,10 +953,12 @@ def evaluate_standard_dt(experiment: dict[str, Any]) -> dict[str, Any]:
         device=experiment["device"],
     )
     metrics = results_to_metrics_table(results)
+    policy_diagnostics = results_to_policy_diagnostics_table(results)
     return {
         **experiment,
         "backtest_results": results,
         "metrics": metrics,
+        "policy_diagnostics": policy_diagnostics,
     }
 
 
@@ -920,10 +972,12 @@ def evaluate_lambda_dt(experiment: dict[str, Any]) -> dict[str, Any]:
         device=experiment["device"],
     )
     metrics = results_to_metrics_table(results)
+    policy_diagnostics = results_to_policy_diagnostics_table(results)
     return {
         **experiment,
         "backtest_results": results,
         "metrics": metrics,
+        "policy_diagnostics": policy_diagnostics,
     }
 
 
@@ -1008,6 +1062,44 @@ def _standard_dt_seed_summary(all_metrics: pd.DataFrame) -> pd.DataFrame:
     return all_metrics[all_metrics["model_name"] == "standard_dt"].copy().sort_values("seed")
 
 
+def _lambda_dt_seed_summary(all_metrics: pd.DataFrame) -> pd.DataFrame:
+    return all_metrics[all_metrics["family"] == "lambda_dt"].copy().sort_values(["seed", "lambda_value"])
+
+
+def _aggregate_policy_diagnostics_by_model(all_policy_diagnostics: pd.DataFrame) -> pd.DataFrame:
+    if all_policy_diagnostics.empty:
+        return all_policy_diagnostics
+    excluded = {"seed", "model_name", "family", "lambda_value"}
+    diagnostic_columns = [column for column in all_policy_diagnostics.columns if column not in excluded]
+    grouped = (
+        all_policy_diagnostics.groupby(["model_name", "family", "lambda_value"], dropna=False)[diagnostic_columns]
+        .agg(["mean", "std"])
+        .reset_index()
+    )
+    grouped.columns = [
+        "_".join(str(part) for part in column if str(part))
+        if isinstance(column, tuple)
+        else str(column)
+        for column in grouped.columns
+    ]
+    rename_map = {
+        "model_name_": "model_name",
+        "family_": "family",
+        "lambda_value_": "lambda_value",
+    }
+    return grouped.rename(columns=rename_map).sort_values(["family", "lambda_value", "model_name"], na_position="last")
+
+
+def _best_lambda_seed(lambda_dt_seed_metrics: pd.DataFrame) -> int:
+    seed_summary = (
+        lambda_dt_seed_metrics.groupby("seed")[["sharpe", "annualized_return", "max_drawdown"]]
+        .agg({"sharpe": "mean", "annualized_return": "mean", "max_drawdown": "mean"})
+        .reset_index()
+        .sort_values(["sharpe", "annualized_return", "max_drawdown"], ascending=[False, False, False])
+    )
+    return int(seed_summary.iloc[0]["seed"])
+
+
 def _save_study_outputs(study: dict[str, Any], config: dict[str, Any]) -> Path:
     study_config = config.get("study", {})
     output_root = ensure_dir(study_config.get("output_dir", "data/outputs/standard_dt"))
@@ -1020,10 +1112,16 @@ def _save_study_outputs(study: dict[str, Any], config: dict[str, Any]) -> Path:
     study["all_metrics"].to_csv(run_dir / "all_metrics.csv", index=False)
     study["summary_metrics"].to_csv(run_dir / "summary_metrics.csv", index=False)
     study["standard_dt_seed_metrics"].to_csv(run_dir / "standard_dt_seed_metrics.csv", index=False)
+    if "all_policy_diagnostics" in study:
+        study["all_policy_diagnostics"].to_csv(run_dir / "all_policy_diagnostics.csv", index=False)
+    if "summary_policy_diagnostics" in study:
+        study["summary_policy_diagnostics"].to_csv(run_dir / "summary_policy_diagnostics.csv", index=False)
 
     for seed, run in study["seed_runs"].items():
         seed_dir = ensure_dir(run_dir / f"seed_{seed}")
         run["metrics"].to_csv(seed_dir / "metrics.csv", index=False)
+        if "policy_diagnostics" in run:
+            run["policy_diagnostics"].to_csv(seed_dir / "policy_diagnostics.csv", index=False)
         results_to_return_frame(run["backtest_results"]).to_csv(seed_dir / "backtest_returns.csv")
         training_history_frame(run["history"]).to_csv(seed_dir / "training_history.csv", index=False)
         if "validation_diagnostics" in run:
@@ -1034,20 +1132,61 @@ def _save_study_outputs(study: dict[str, Any], config: dict[str, Any]) -> Path:
     return run_dir
 
 
+def _save_lambda_study_outputs(study: dict[str, Any], config: dict[str, Any]) -> Path:
+    study_config = config.get("study", {})
+    output_root = ensure_dir(study_config.get("output_dir", "data/outputs/lambda_dt_trajectory"))
+    run_name = study_config.get("run_name", "lambda_dt_trajectory_run")
+    run_dir = ensure_dir(output_root / run_name)
+
+    with (run_dir / "config.json").open("w", encoding="utf-8") as handle:
+        json.dump(config, handle, indent=2)
+
+    study["all_metrics"].to_csv(run_dir / "all_metrics.csv", index=False)
+    study["summary_metrics"].to_csv(run_dir / "summary_metrics.csv", index=False)
+    study["lambda_dt_seed_metrics"].to_csv(run_dir / "lambda_dt_seed_metrics.csv", index=False)
+    if "all_policy_diagnostics" in study:
+        study["all_policy_diagnostics"].to_csv(run_dir / "all_policy_diagnostics.csv", index=False)
+    if "summary_policy_diagnostics" in study:
+        study["summary_policy_diagnostics"].to_csv(run_dir / "summary_policy_diagnostics.csv", index=False)
+
+    for seed, run in study["seed_runs"].items():
+        seed_dir = ensure_dir(run_dir / f"seed_{seed}")
+        run["metrics"].to_csv(seed_dir / "metrics.csv", index=False)
+        if "policy_diagnostics" in run:
+            run["policy_diagnostics"].to_csv(seed_dir / "policy_diagnostics.csv", index=False)
+        results_to_return_frame(run["backtest_results"]).to_csv(seed_dir / "backtest_returns.csv")
+        training_history_frame(run["history"]).to_csv(seed_dir / "training_history.csv", index=False)
+        if "validation_diagnostics" in run:
+            run["validation_diagnostics"].to_csv(seed_dir / "validation_diagnostics.csv", index=False)
+        if study_config.get("save_checkpoints", True):
+            save_model_checkpoint(run, str(seed_dir / "lambda_dt_checkpoint.pt"))
+
+    return run_dir
+
+
 def run_standard_dt_study(config: dict[str, Any]) -> dict[str, Any]:
     study_config = config.get("study", {})
     seeds = study_config.get("seeds", [int(config["seed"])])
     seed_runs: dict[int, dict[str, Any]] = {}
     all_metrics = []
+    all_policy_diagnostics = []
 
     for seed in seeds:
         run = run_standard_dt_experiment(_config_for_seed(config, int(seed)))
         seed_runs[int(seed)] = run
         all_metrics.append(_metrics_with_seed(run["metrics"], int(seed)))
+        if "policy_diagnostics" in run:
+            all_policy_diagnostics.append(_metrics_with_seed(run["policy_diagnostics"], int(seed)))
 
     all_metrics_frame = pd.concat(all_metrics, ignore_index=True)
     summary_metrics = _aggregate_metrics_by_model(all_metrics_frame)
     standard_dt_seed_metrics = _standard_dt_seed_summary(all_metrics_frame)
+    all_policy_diagnostics_frame = (
+        pd.concat(all_policy_diagnostics, ignore_index=True)
+        if all_policy_diagnostics
+        else pd.DataFrame()
+    )
+    summary_policy_diagnostics = _aggregate_policy_diagnostics_by_model(all_policy_diagnostics_frame)
     best_seed = int(
         standard_dt_seed_metrics.sort_values(
             ["sharpe", "annualized_return"],
@@ -1061,6 +1200,8 @@ def run_standard_dt_study(config: dict[str, Any]) -> dict[str, Any]:
         "all_metrics": all_metrics_frame,
         "summary_metrics": summary_metrics,
         "standard_dt_seed_metrics": standard_dt_seed_metrics,
+        "all_policy_diagnostics": all_policy_diagnostics_frame,
+        "summary_policy_diagnostics": summary_policy_diagnostics,
         "best_seed": best_seed,
         "best_run": seed_runs[best_seed],
         "output_dir": None,
@@ -1070,3 +1211,111 @@ def run_standard_dt_study(config: dict[str, Any]) -> dict[str, Any]:
         study["output_dir"] = _save_study_outputs(study, config)
 
     return study
+
+
+def run_lambda_dt_study(config: dict[str, Any]) -> dict[str, Any]:
+    study_config = config.get("study", {})
+    seeds = study_config.get("seeds", [int(config["seed"])])
+    seed_runs: dict[int, dict[str, Any]] = {}
+    all_metrics = []
+    all_policy_diagnostics = []
+
+    for seed in seeds:
+        run = run_lambda_dt_experiment(_config_for_seed(config, int(seed)))
+        seed_runs[int(seed)] = run
+        all_metrics.append(_metrics_with_seed(run["metrics"], int(seed)))
+        if "policy_diagnostics" in run:
+            all_policy_diagnostics.append(_metrics_with_seed(run["policy_diagnostics"], int(seed)))
+
+    all_metrics_frame = pd.concat(all_metrics, ignore_index=True)
+    summary_metrics = _aggregate_metrics_by_model(all_metrics_frame)
+    lambda_dt_seed_metrics = _lambda_dt_seed_summary(all_metrics_frame)
+    all_policy_diagnostics_frame = (
+        pd.concat(all_policy_diagnostics, ignore_index=True)
+        if all_policy_diagnostics
+        else pd.DataFrame()
+    )
+    summary_policy_diagnostics = _aggregate_policy_diagnostics_by_model(all_policy_diagnostics_frame)
+    best_seed = _best_lambda_seed(lambda_dt_seed_metrics)
+
+    study = {
+        "config": deepcopy(config),
+        "seed_runs": seed_runs,
+        "all_metrics": all_metrics_frame,
+        "summary_metrics": summary_metrics,
+        "lambda_dt_seed_metrics": lambda_dt_seed_metrics,
+        "all_policy_diagnostics": all_policy_diagnostics_frame,
+        "summary_policy_diagnostics": summary_policy_diagnostics,
+        "best_seed": best_seed,
+        "best_run": seed_runs[best_seed],
+        "output_dir": None,
+    }
+
+    if study_config.get("save_outputs", True):
+        study["output_dir"] = _save_lambda_study_outputs(study, config)
+
+    return study
+
+
+def run_standard_dt_ablation_suite(config: dict[str, Any]) -> pd.DataFrame:
+    ablation_config = config.get("ablation", {})
+    dropout_values = [float(value) for value in ablation_config.get("dropout_values", [config["model"]["dropout"]])]
+    batch_size = int(ablation_config.get("batch_size", config["train"]["batch_size"]))
+    seeds = [
+        int(seed)
+        for seed in ablation_config.get("seeds", config.get("study", {}).get("seeds", [config["seed"]]))
+    ]
+    output_dir = ablation_config.get("output_dir", "data/outputs/standard_dt_ablations")
+
+    rows: list[dict[str, Any]] = []
+    for dropout in dropout_values:
+        trial_config = deepcopy(config)
+        trial_config["model"]["dropout"] = float(dropout)
+        trial_config["train"]["batch_size"] = batch_size
+        trial_config["study"]["seeds"] = seeds
+        trial_config["study"]["save_outputs"] = bool(ablation_config.get("save_outputs", True))
+        trial_config["study"]["save_checkpoints"] = bool(ablation_config.get("save_checkpoints", False))
+        trial_config["study"]["output_dir"] = output_dir
+        trial_config["study"]["run_name"] = f"dropout_{dropout:.2f}_batch_{batch_size}".replace(".", "p")
+
+        study = run_standard_dt_study(trial_config)
+        standard_metrics = study["standard_dt_seed_metrics"].copy()
+        best_history = training_history_frame(study["best_run"]["history"])
+        valid_history = best_history.dropna(subset=["val_loss"])
+        if valid_history.empty:
+            best_val_epoch = None
+            best_val_loss = float("nan")
+        else:
+            best_validation_row = valid_history.loc[valid_history["val_loss"].idxmin()]
+            best_val_epoch = int(best_validation_row["epoch"])
+            best_val_loss = float(best_validation_row["val_loss"])
+        policy = study.get("summary_policy_diagnostics", pd.DataFrame())
+        standard_policy = policy[policy["model_name"] == "standard_dt"] if not policy.empty else pd.DataFrame()
+
+        row = {
+            "dropout": float(dropout),
+            "batch_size": batch_size,
+            "seeds": ",".join(str(seed) for seed in seeds),
+            "best_seed": int(study["best_seed"]),
+            "best_val_epoch": best_val_epoch,
+            "best_val_loss": best_val_loss,
+            "output_dir": str(study.get("output_dir")),
+            "total_return_mean": float(standard_metrics["total_return"].mean()),
+            "annualized_return_mean": float(standard_metrics["annualized_return"].mean()),
+            "annualized_volatility_mean": float(standard_metrics["annualized_volatility"].mean()),
+            "sharpe_mean": float(standard_metrics["sharpe"].mean()),
+            "sortino_mean": float(standard_metrics["sortino"].mean()),
+            "max_drawdown_mean": float(standard_metrics["max_drawdown"].mean()),
+        }
+        if not standard_policy.empty:
+            policy_row = standard_policy.iloc[0]
+            for column in standard_policy.columns:
+                if column.endswith("_mean") and column not in row:
+                    row[f"policy_{column}"] = float(policy_row[column])
+        rows.append(row)
+
+    results = pd.DataFrame(rows).sort_values("dropout").reset_index(drop=True)
+    if bool(ablation_config.get("save_outputs", True)):
+        output_root = ensure_dir(output_dir)
+        results.to_csv(output_root / "ablation_summary.csv", index=False)
+    return results

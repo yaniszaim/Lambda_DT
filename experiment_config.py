@@ -69,19 +69,19 @@ BASE_CONFIG = {
         "empirical_window": 20,
     },
     "model": {
-        "context_length": 40,
+        "context_length": 45,
         "hidden_size": 192,
         "n_layer": 4,
         "n_head": 6,
-        "dropout": 0.3,
+        "dropout": 0.05,
         "max_timestep": 4096,
     },
     "dataset": {
         "sample_stride": 8,
     },
     "train": {
-        "batch_size": 64,
-        "epochs": 300,
+        "batch_size": 32,
+        "epochs": 150,
         "learning_rate": 0.0001,
         "weight_decay": 0.0005,
         "grad_clip_norm": 1.0,
@@ -141,6 +141,13 @@ BASE_CONFIG = {
             "threshold": 0.00001,
             "min_lr_ratio": 0.05,
         },
+        "on_the_fly_test": {
+            "enabled": True,
+            "interval": 50,
+            "start_epoch": 1,
+            "include_epoch0": True,
+            "include_final": True,
+        },
     },
     "backtest": {
         "target_rtg_mode": "wealth_multiple",
@@ -161,6 +168,14 @@ BASE_CONFIG = {
         "save_checkpoints": True,
         "output_dir": "data/outputs/standard_dt",
         "run_name": f"standard_dt_{datetime.now().strftime('%Y%m%d_%H%M%S')}",
+    },
+    "ablation": {
+        "dropout_values": [0.05, 0.10, 0.15, 0.20, 0.25, 0.30],
+        "batch_size": 32,
+        "seeds": [42],
+        "save_outputs": True,
+        "save_checkpoints": False,
+        "output_dir": "data/outputs/standard_dt_ablations",
     },
 }
 
