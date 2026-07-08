@@ -155,7 +155,6 @@ def generate_synthetic_prices(
 
 
 def prepare_price_data(config: dict[str, Any]) -> tuple[pd.DataFrame, dict[str, Any]]:
-    tickers, universe_meta = resolve_tickers(config)
     destination = Path(config["raw_prices_path"])
     ensure_dir(destination.parent)
 
@@ -165,9 +164,11 @@ def prepare_price_data(config: dict[str, Any]) -> tuple[pd.DataFrame, dict[str, 
             "source": "cached",
             "path": str(destination),
             "n_assets": int(prices.shape[1]),
-            **universe_meta,
+            "universe": str(config.get("universe", "cached")),
+            "universe_source": "cached_file",
         }
 
+    tickers, universe_meta = resolve_tickers(config)
     source = "yfinance"
     if universe_meta.get("universe_source") == "synthetic_names":
         source = "synthetic"

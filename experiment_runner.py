@@ -18,7 +18,7 @@ from data_download import prepare_price_data
 from dataset import TrajectoryDataset
 from decision_transformer import DecisionTransformer, DecisionTransformerConfig
 from features import build_feature_bundle
-from lambda_decision_transformer import LambdaDecisionTransformer
+from lambda_decision_transformer import LambdaDecisionTransformer, ReturnConcatLambdaDecisionTransformer
 from metrics import compute_performance_metrics, compute_policy_diagnostics, results_to_metrics_table, results_to_policy_diagnostics_table
 from strategies import generate_strategy_trajectories
 from utils import ensure_dir, resolve_device, set_seed
@@ -919,8 +919,14 @@ def train_standard_dt(experiment: dict[str, Any]) -> dict[str, Any]:
 
 
 def train_lambda_dt(experiment: dict[str, Any]) -> dict[str, Any]:
+    lambda_conditioning = str(experiment["config"].get("model", {}).get("lambda_conditioning", "token")).lower()
+    model_class = (
+        ReturnConcatLambdaDecisionTransformer
+        if lambda_conditioning in {"return_concat", "rtg_concat", "lambda_rtg_concat", "concat"}
+        else LambdaDecisionTransformer
+    )
     model, history = train_single_model(
-        model=LambdaDecisionTransformer(experiment["model_config"]),
+        model=model_class(experiment["model_config"]),
         train_loader=experiment["train_loader"],
         val_loader=experiment["val_loader"],
         config=experiment["config"]["train"],
@@ -931,7 +937,7 @@ def train_lambda_dt(experiment: dict[str, Any]) -> dict[str, Any]:
         **experiment,
         "model": model,
         "history": history,
-        "model_name": "lambda_dt",
+        "model_name": f"lambda_dt_{lambda_conditioning}",
     }
     trained["validation_diagnostics"] = validation_diagnostics(
         model=model,

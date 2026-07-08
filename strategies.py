@@ -113,6 +113,37 @@ def mean_variance_strategy(
     return pd.DataFrame(weights, index=index, columns=returns.columns)
 
 
+def minimum_variance_strategy(
+    index: pd.Index,
+    returns: pd.DataFrame,
+    window: int,
+    method: str = "diagonal",
+    top_k: int | None = 100,
+    **_: Any,
+) -> pd.DataFrame:
+    weights = []
+    n_assets = returns.shape[1]
+    fallback = np.full(n_assets, 1.0 / n_assets, dtype=float)
+
+    for date in index:
+        trailing = returns.loc[:date].tail(window).dropna()
+        if len(trailing) < max(15, window // 2):
+            weights.append(fallback)
+            continue
+
+        if method == "full" and n_assets <= max(100, len(trailing) * 2):
+            covariance = trailing.cov().to_numpy() * 252.0
+            covariance += np.eye(n_assets) * 1e-4
+            raw = np.linalg.pinv(covariance) @ np.ones(n_assets)
+            weights.append(normalize_long_only(raw))
+        else:
+            variance = np.square(trailing.std().to_numpy()) * 252.0
+            inv_variance = 1.0 / np.clip(variance, 1e-8, None)
+            weights.append(top_k_normalize(inv_variance, top_k=top_k))
+
+    return pd.DataFrame(weights, index=index, columns=returns.columns)
+
+
 def risk_parity_strategy(
     index: pd.Index,
     returns: pd.DataFrame,
@@ -159,12 +190,67 @@ def empirical_lambda_labels(
     return labels
 
 
+def objective_lambda_labels(
+    rewards: pd.Series,
+    lambda_values: list[float],
+    window: int,
+) -> np.ndarray:
+    values = np.asarray(sorted(float(value) for value in lambda_values), dtype=float)
+    if len(values) == 0:
+        raise ValueError("objective lambda labeling requires at least one lambda value.")
+    if len(values) == 1:
+        return np.full(len(rewards), values[0], dtype=float)
+
+    min_periods = max(5, min(window, window // 3))
+    rolling_return = rewards.rolling(window, min_periods=min_periods).mean().bfill().fillna(0.0)
+    downside = rewards.clip(upper=0.0)
+    downside_risk = np.sqrt(
+        downside.pow(2).rolling(window, min_periods=min_periods).mean().bfill().fillna(0.0)
+    )
+    denominator = rolling_return.abs() + downside_risk + 1e-8
+
+    # Higher pressure means the local utility return - lambda * downside risk
+    # would need a higher risk penalty to prefer conservative behavior.
+    risk_pressure = (
+        downside_risk / denominator
+        + np.maximum(-rolling_return, 0.0) / denominator
+    )
+    ranked_pressure = pd.Series(risk_pressure, index=rewards.index).rank(method="first")
+    try:
+        bucket = pd.qcut(ranked_pressure, q=len(values), labels=False, duplicates="drop")
+    except ValueError:
+        bucket = pd.cut(ranked_pressure, bins=len(values), labels=False, include_lowest=True)
+    bucket = pd.Series(bucket, index=rewards.index).fillna(len(values) // 2).astype(int)
+    bucket = bucket.clip(lower=0, upper=len(values) - 1)
+    return values[bucket.to_numpy()]
+
+
+def trajectory_objective_lambda_label(
+    rewards: pd.Series,
+    lambda_values: list[float],
+) -> float:
+    values = np.asarray(sorted(float(value) for value in lambda_values), dtype=float)
+    if len(values) == 0:
+        raise ValueError("trajectory objective lambda labeling requires at least one lambda value.")
+    if len(values) == 1:
+        return float(values[0])
+
+    mean_return = float(rewards.mean()) * 252.0
+    downside = rewards.clip(upper=0.0)
+    downside_risk = float(np.sqrt(np.mean(np.square(downside)))) * np.sqrt(252.0)
+    denominator = abs(mean_return) + downside_risk + 1e-8
+    risk_pressure = downside_risk / denominator + max(-mean_return, 0.0) / denominator
+    bucket = int(np.clip(round(risk_pressure * (len(values) - 1)), 0, len(values) - 1))
+    return float(values[bucket])
+
+
 STRATEGY_REGISTRY = {
     "equal_weight": equal_weight_strategy,
     "buy_and_hold": buy_and_hold_strategy,
     "random_long_only": random_long_only_strategy,
     "momentum": momentum_strategy,
     "mean_variance": mean_variance_strategy,
+    "minimum_variance": minimum_variance_strategy,
     "risk_parity": risk_parity_strategy,
     "low_volatility": low_volatility_strategy,
 }
@@ -213,6 +299,14 @@ def _build_strategy_weights(
             risk_aversion=float(variant.get("risk_aversion", 4.0)),
             method=str(config.get("mean_variance_method", "diagonal")),
             top_k=int(variant.get("top_k", config.get("mean_variance_top_k", 75))),
+        )
+    elif strategy_name == "minimum_variance":
+        weights = strategy(
+            index=index,
+            returns=trailing_returns,
+            window=int(variant.get("window", config["minimum_variance_window"])),
+            method=str(config.get("minimum_variance_method", "diagonal")),
+            top_k=int(variant.get("top_k", config.get("minimum_variance_top_k", 100))),
         )
     elif strategy_name == "risk_parity":
         weights = strategy(
@@ -284,6 +378,12 @@ def _strategy_variants(strategy_name: str, config: dict[str, Any]) -> list[dict[
                 for risk_aversion in config.get("mean_variance_risk_aversions", [4.0]):
                     variants.append({"window": window, "top_k": top_k, "risk_aversion": risk_aversion})
         return variants
+    if strategy_name == "minimum_variance":
+        return [
+            {"window": window, "top_k": top_k}
+            for window in _as_list(config, "minimum_variance_windows", "minimum_variance_window")
+            for top_k in _as_list(config, "minimum_variance_top_ks", "minimum_variance_top_k")
+        ]
     if strategy_name == "risk_parity":
         return [
             {"window": window, "power": power}
@@ -339,12 +439,26 @@ def generate_strategy_trajectories(
                     lambda_values=list(config["empirical_lambda_values"]),
                     window=int(config["empirical_window"]),
                 )
+            elif lambda_mode in {"objective", "objective_utility", "objective_quantile", "stepwise_objective"}:
+                lambdas = objective_lambda_labels(
+                    rewards=rewards,
+                    lambda_values=list(config.get("objective_lambda_values", config["empirical_lambda_values"])),
+                    window=int(config.get("objective_window", config.get("empirical_window", 20))),
+                )
+            elif lambda_mode in {"trajectory_objective", "trajectory_utility", "objective_constant"}:
+                trajectory_lambda = trajectory_objective_lambda_label(
+                    rewards=rewards,
+                    lambda_values=list(config.get("objective_lambda_values", config["empirical_lambda_values"])),
+                )
+                lambdas = np.full(len(rewards), trajectory_lambda, dtype=float)
             elif lambda_mode in {"synthetic", "trajectory_synthetic", "strategy", "strategy_constant"}:
                 lambdas = np.full(len(rewards), float(strategy_lambdas[strategy_name]), dtype=float)
             else:
                 raise ValueError(
                     "Unsupported lambda_label_mode. Use 'trajectory_synthetic' for one "
-                    "strategy-level lambda per trajectory, or 'empirical' for step-wise labels."
+                    "strategy-level lambda per trajectory, 'empirical' for rolling-vol labels, "
+                    "'trajectory_objective' for full-trajectory objective labels, "
+                    "or 'objective' for step-wise return-minus-lambda-downside-risk labels."
                 )
 
             trajectory_lambda = float(lambdas[0]) if np.allclose(lambdas, lambdas[0]) else np.nan
