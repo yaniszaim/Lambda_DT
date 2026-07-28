@@ -54,7 +54,7 @@ The notebook runs:
 
 ## Data
 
-The current data path uses WRDS/CRSP, not Yahoo Finance.
+The current data path uses WRDS/CRSP.
 
 Important files:
 
