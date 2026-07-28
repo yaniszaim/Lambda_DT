@@ -1,3 +1,16 @@
 __pycache__/
 *.pyc
 data/outputs/
+.ipynb_checkpoints/
+.mplconfig/
+
+# Regenerated processed cache from the final full-universe notebook
+data/processed/full_universe_masked/*compact*.npz
+data/processed/full_universe_masked/*compact*_metadata.json
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
