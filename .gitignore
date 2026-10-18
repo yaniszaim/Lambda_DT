@@ -1,5 +1,6 @@
 __pycache__/
 *.pyc
+.DS_Store
 data/outputs/
 .ipynb_checkpoints/
 .mplconfig/
@@ -7,6 +8,7 @@ data/outputs/
 # Regenerated processed cache from the final full-universe notebook
 data/processed/full_universe_masked/*compact*.npz
 data/processed/full_universe_masked/*compact*_metadata.json
+data/processed/*teacher*_cache/
 
 # LaTeX build artifacts
 *.aux
@@ -14,3 +16,5 @@ data/processed/full_universe_masked/*compact*_metadata.json
 *.out
 *.toc
 *.synctex.gz
+*.fdb_latexmk
+*.fls

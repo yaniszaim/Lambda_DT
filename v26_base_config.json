@@ -1,0 +1,477 @@
+{
+  "seed": 42,
+  "data": {
+    "universe": "wrds_sp500_point_in_time_v18_consensus",
+    "tickers": [],
+    "max_assets": 500,
+    "min_assets": 250,
+    "min_coverage": 0.95,
+    "download_chunk_size": 80,
+    "start_date": "2012-01-01",
+    "end_date": "2024-12-31",
+    "raw_prices_path": "data/raw/sp500_prices.csv",
+    "universe_cache_path": "data/raw/sp500_tickers.csv",
+    "refresh": false,
+    "auto_adjust": true,
+    "fallback_to_synthetic": false,
+    "synthetic_seed": 7,
+    "membership_path": "MSP500LIST.csv",
+    "membership_daily_path": "data/raw/wrds_sp500_daily_membership_long.csv",
+    "processed_cache_dir": "data/processed/full_universe_masked",
+    "cache_name": "wrds_sp500_full_masked_compact_20120101_20241231",
+    "use_processed_cache": true,
+    "save_processed_cache": true,
+    "asset_subset_size": 500,
+    "asset_subset_method": "training_coverage",
+    "asset_subset_selection_start_date": "2012-01-01",
+    "asset_subset_selection_end_date": "2020-09-30",
+    "cash_asset": {
+      "enabled": true,
+      "label": "CASH",
+      "annual_return": 0.02
+    }
+  },
+  "features": {
+    "return_lags": [
+      1,
+      5,
+      20,
+      63,
+      126
+    ],
+    "volatility_window": 20,
+    "moving_average_windows": [
+      5,
+      20,
+      60,
+      120
+    ]
+  },
+  "split": {
+    "train_end_date": "2021-12-31",
+    "test_start_date": "2022-01-03"
+  },
+  "trajectories": {
+    "strategies": [
+      "factor_utility"
+    ],
+    "expanded_strategy_variants": true,
+    "factor_utility_lambdas": [
+      0.05,
+      0.1,
+      0.2,
+      0.5,
+      1.0,
+      2.0,
+      5.0,
+      10.0,
+      20.0
+    ],
+    "factor_utility_risk_scale": 6.0,
+    "factor_utility_base_variants": [
+      {
+        "max_equity_weight": 0.01,
+        "cash_cap": 0.05,
+        "rebalance": 10
+      },
+      {
+        "max_equity_weight": 0.01,
+        "cash_cap": 0.05,
+        "rebalance": 21
+      },
+      {
+        "max_equity_weight": 0.01,
+        "cash_cap": 0.05,
+        "rebalance": 42
+      },
+      {
+        "max_equity_weight": 0.02,
+        "cash_cap": 0.05,
+        "rebalance": 10
+      },
+      {
+        "max_equity_weight": 0.02,
+        "cash_cap": 0.05,
+        "rebalance": 21
+      },
+      {
+        "max_equity_weight": 0.02,
+        "cash_cap": 0.05,
+        "rebalance": 42
+      },
+      {
+        "max_equity_weight": 0.04,
+        "cash_cap": 0.05,
+        "rebalance": 10
+      },
+      {
+        "max_equity_weight": 0.04,
+        "cash_cap": 0.05,
+        "rebalance": 21
+      },
+      {
+        "max_equity_weight": 0.04,
+        "cash_cap": 0.05,
+        "rebalance": 42
+      }
+    ],
+    "factor_utility_optimizer_iterations": 60,
+    "factor_utility_optimizer_tolerance": 1e-06,
+    "ex_ante_estimator": {
+      "enabled": true,
+      "lookback": 126,
+      "return_lookbacks": [
+        21,
+        63,
+        126,
+        252
+      ],
+      "return_lookback_weights": [
+        0.1,
+        0.25,
+        0.4,
+        0.25
+      ],
+      "min_periods": 63,
+      "annualization": 252.0,
+      "return_shrinkage": 0.3,
+      "expected_return_prior": 0.06,
+      "expected_return_floor": -0.25,
+      "expected_return_ceiling": 0.5,
+      "default_volatility": 0.2,
+      "minimum_idiosyncratic_variance": 0.0001,
+      "beta_clip": 3.0,
+      "include_in_state": true
+    },
+    "lambda_label_mode": "variant_risk_aversion",
+    "objective_lambda_values": [
+      0.05,
+      0.1,
+      0.2,
+      0.5,
+      1.0,
+      2.0,
+      5.0,
+      10.0,
+      20.0
+    ],
+    "objective_window": 126,
+    "objective_risk_measure": "variance",
+    "lambda_label_ablation": "none",
+    "lambda_teacher_ensemble": {
+      "enabled": true,
+      "minimum_members": 9,
+      "fixed_cash_weight": 0.05
+    },
+    "max_trajectories": null,
+    "action_storage_dtype": "float16",
+    "store_action_masks": false,
+    "rtg_segment_end_dates": [
+      "2012-12-31",
+      "2013-12-31",
+      "2014-12-31",
+      "2015-12-31",
+      "2016-12-31",
+      "2017-12-31",
+      "2018-12-31",
+      "2019-12-31",
+      "2020-12-31",
+      "2021-12-31"
+    ],
+    "teacher_disk_cache_enabled": true,
+    "teacher_disk_cache_dir": "data/processed/v18_consensus_teacher_cache",
+    "fixed_cash_weight_relabel": null,
+    "rtg_resegment_end_dates": [
+      "2012-12-31",
+      "2013-12-31",
+      "2014-12-31",
+      "2015-12-31",
+      "2016-12-31",
+      "2017-12-31",
+      "2018-12-31",
+      "2019-12-31",
+      "2020-12-31",
+      "2021-12-31"
+    ],
+    "lambda_label_ablation_seed": 90210,
+    "training_lambda_values": [
+      0.05,
+      0.2,
+      1.0,
+      5.0,
+      20.0
+    ]
+  },
+  "model": {
+    "context_length": 30,
+    "hidden_size": 160,
+    "n_layer": 3,
+    "n_head": 8,
+    "dropout": 0.08,
+    "max_timestep": 4096,
+    "architecture": "asset_level",
+    "ffn_multiplier": 3.0,
+    "condition_on_rtg": true,
+    "lambda_conditioning": "token_film",
+    "frontier_lambda_low": 0.05,
+    "frontier_lambda_high": 20.0,
+    "frontier_alpha_power": 1.0,
+    "hierarchical_cash_head": true,
+    "cash_asset_index": -1,
+    "initial_cash_weight": 0.05,
+    "zero_init_lambda_conditioning": true,
+    "condition_on_previous_action": false,
+    "fixed_cash_weight": 0.05,
+    "asset_hidden_size": 64,
+    "asset_score_hidden_size": 96,
+    "shared_frontier_score_trunk": true
+  },
+  "dataset": {
+    "sample_stride": 2
+  },
+  "train": {
+    "batch_size": 12,
+    "epochs": 150,
+    "learning_rate": 0.0001,
+    "weight_decay": 0.0002,
+    "grad_clip_norm": 0.5,
+    "validation_fraction": 0.2,
+    "validation_split": "year_blocked",
+    "num_workers": 0,
+    "device": "cpu",
+    "loss_weights": {
+      "surrogate": 0.05,
+      "active_share": 0.65,
+      "distribution": 0.2,
+      "entropy": 0.0,
+      "label_smoothing": 0.0,
+      "huber_beta": 0.01,
+      "cash_weight": {
+        "enabled": false,
+        "index": -1,
+        "weight": 0.0,
+        "huber_beta": 0.02,
+        "positive_target_weight": 1.0
+      },
+      "portfolio_objective": {
+        "enabled": false
+      },
+      "ex_ante_objective": {
+        "enabled": false,
+        "lambda_scale": 6.0,
+        "utility_regret_weight": 0.0,
+        "utility_tracking_weight": 0.0,
+        "direct_utility_weight": 0.0,
+        "return_tracking_weight": 0.0,
+        "risk_tracking_weight": 0.0,
+        "utility_huber_beta": 0.02,
+        "return_huber_beta": 0.02,
+        "risk_huber_beta": 0.005
+      }
+    },
+    "label_smoothing": 0.02,
+    "augmentation": {
+      "enabled": true,
+      "state_noise_std": 0.015,
+      "state_dropout": 0.05,
+      "action_mix": 0.03
+    },
+    "loss_curriculum": {
+      "enabled": false
+    },
+    "early_stopping": {
+      "enabled": false,
+      "monitor": "val_selection_score",
+      "patience": 8,
+      "increase_patience": null,
+      "min_delta": 0.0,
+      "min_epochs": 32
+    },
+    "sampling": {
+      "method": "balanced_recent_replay",
+      "metric": "sharpe",
+      "temperature": 0.2,
+      "recency_strength": 2.0,
+      "min_weight": 0.4,
+      "max_weight": 3.0,
+      "epoch_size_multiplier": 1.25,
+      "replacement": true
+    },
+    "scheduler": {
+      "name": "plateau",
+      "factor": 0.5,
+      "patience": 6,
+      "threshold": 1e-05,
+      "min_lr_ratio": 0.05
+    },
+    "on_the_fly_test": {
+      "enabled": false,
+      "include_epoch_zero": false
+    },
+    "validation_batch_size": 16,
+    "max_train_batches": 64,
+    "validation_every_epochs": 4,
+    "validation_max_batches": 64,
+    "adam_eps": 1e-06,
+    "validation_years": [
+      2021
+    ],
+    "validation_embargo_steps": 63,
+    "state_noise_std": 0.001,
+    "prev_action_dropout_probability": 0.0,
+    "rtg_dropout_probability": 0.25,
+    "progress_every_epochs": 4,
+    "lambda_control": {
+      "enabled": false,
+      "low_lambda": 0.05,
+      "high_lambda": 20.0,
+      "pair_sampling": "random_ordered_grid",
+      "lambda_grid": [
+        0.05,
+        0.1,
+        0.2,
+        0.5,
+        1.0,
+        2.0,
+        5.0,
+        10.0,
+        20.0
+      ],
+      "deterministic_pair": true,
+      "risk_source": "ex_ante_factor",
+      "normalize_concentration": false,
+      "every_batches": 1,
+      "scale_sparse_updates": false,
+      "evaluate_during_validation": true,
+      "weight": 0.08,
+      "risk_margin": 0.0,
+      "risk_reduction_fraction": 0.05,
+      "min_action_l1": 0.06,
+      "min_cash_increase": 0.03,
+      "cash_index": -1,
+      "risk_weights": {
+        "downside": 0.0,
+        "second_moment": 1.0,
+        "concentration": 0.0,
+        "turnover": 0.0
+      },
+      "risk_order_weight": 1.0,
+      "turnover_order_weight": 0.0,
+      "concentration_order_weight": 0.0,
+      "return_order_weight": 0.25,
+      "separation_weight": 0.1,
+      "cash_order_weight": 0.35
+    },
+    "balanced_sampling": {
+      "enabled": true,
+      "strategy_power": 0.0,
+      "lambda_power": 1.0,
+      "quality_power": 0.0,
+      "max_weight_ratio": 4.0,
+      "endpoint_lambda_values": [
+        0.05,
+        20.0
+      ],
+      "endpoint_lambda_boost": 2.0
+    },
+    "checkpoint_selection": {
+      "enabled": true,
+      "terms": {
+        "active_share_loss": 0.2,
+        "distribution_loss": 0.1,
+        "cash_tracking_loss": 0.0,
+        "lambda_control_penalty": 0.0,
+        "lambda_paired_endpoint_active_share": 0.0,
+        "lambda_paired_delta_active_share": 0.0,
+        "lambda_paired_cash_endpoint_error": 0.0,
+        "lambda_paired_cash_gap_error": 0.0,
+        "lambda_paired_risk_gap_error": 0.0,
+        "ex_ante_utility_regret": 0.0,
+        "ex_ante_risk_tracking": 0.0
+      }
+    },
+    "fixed_objective_log": {
+      "enabled": true,
+      "include_epoch_zero": true,
+      "every_epochs": 4,
+      "max_train_batches": 16
+    },
+    "lr_scheduler": {
+      "type": "reduce_on_plateau",
+      "factor": 0.5,
+      "patience": 4,
+      "min_lr": 1e-06
+    },
+    "paired_lambda_supervision": {
+      "enabled": false,
+      "low_lambda": 0.05,
+      "high_lambda": 20.0,
+      "require_complete": true,
+      "neutralize_previous_action": true,
+      "neutralize_rtg": true,
+      "weight": 0.6,
+      "endpoint_action_weight": 0.5,
+      "action_delta_weight": 1.0,
+      "cash_endpoint_weight": 0.5,
+      "cash_gap_weight": 0.75,
+      "return_gap_weight": 0.25,
+      "risk_gap_weight": 0.75,
+      "cash_huber_beta": 0.02,
+      "return_huber_beta": 0.01,
+      "risk_huber_beta": 0.002
+    }
+  },
+  "backtest": {
+    "target_rtg_mode": "wealth_multiple",
+    "target_wealth_multiple": 1.0529782644473016,
+    "target_rtg_quantile": 0.7,
+    "lambda_values": [
+      0.05,
+      0.1,
+      0.2,
+      0.5,
+      1.0,
+      2.0,
+      5.0,
+      10.0,
+      20.0
+    ],
+    "benchmark_strategies": [],
+    "batch_lambda_grid": true,
+    "save_all_lambda_weights": false,
+    "evaluation_start_date": "2021-01-04",
+    "evaluation_end_date": "2021-12-31",
+    "target_wealth_multiple_by_lambda": {}
+  },
+  "study": {
+    "seeds": [
+      42,
+      84,
+      126
+    ],
+    "save_outputs": true,
+    "save_checkpoints": true,
+    "output_dir": "data/outputs/lambda_training_audit_v24",
+    "run_name": "A_zero_token_film",
+    "resume_checkpoints": true,
+    "checkpoint_every_epochs": 1,
+    "retain_training_artifacts": true
+  },
+  "ablation": {
+    "dropout_values": [
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3
+    ],
+    "batch_size": 32,
+    "seeds": [
+      42
+    ],
+    "save_outputs": true,
+    "save_checkpoints": false,
+    "output_dir": "data/outputs/standard_dt_ablations"
+  }
+}
