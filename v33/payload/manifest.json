@@ -1,0 +1,31 @@
+{
+  "files": {
+    "legacy/experiment_config.py": "4441d25e61b096b9a5d652aeb6b1c3496b0edab693403b8a2cf345a818f75762",
+    "legacy/metrics.py": "1d9334c7843726a0f0c6a59edc537be3ae820a3932d65c8345e601deec6666b9",
+    "legacy/heldout_frontier_v18.py": "b8398ffb247da8310b105c56815401b70a1b1962ee98851c3889c7d3abbc9780",
+    "legacy/frontier_transfer_v15.py": "6128b3b75ab168ba6b7fc1f50e1480499e7ac6b1b11b6a3d75d975a318150a7c",
+    "legacy/frontier_recovery_v13.py": "feba9d855ccc653882b0a0329c1a9ca21d3de949ae351a481c1f5e6ee7e94e42",
+    "legacy/frontier_recovery_v12.py": "e0cf17b3564e219488e67a378c7b2c55e7ecb0fcb2b8f5d5be20ef50dff5c82a",
+    "legacy/frontier_recovery.py": "67b92e5261de7988660dd791fa193bdba9a845692a5c0a64a80df55b50518a3d",
+    "legacy/frontier_publication_v14.py": "b28301c72f0e5e29752c86f44da1b1eef0495e5b3cef44f22291a1264ed4f1a5",
+    "legacy/masked_full_universe.py": "af7b7441cc6ceeb7bedac0b3e0497efce9377a0def1a00a8744e9b058a133e90",
+    "legacy/v26_base_config.json": "19acc50f17d2733ef6b231ff0433f6043daaed5dd9c9b059c6b01300b1609ced",
+    "legacy/rtg_evaluation_v26.py": "9e531560f5c0c106f6b3dfeb5099ef88a6036250d31d4e554ee83ea128446694",
+    "legacy/utils.py": "c541584ce0b7c0bd6c9a2dbbb17c86572b8627be0124b94cb061f23de84da125",
+    "legacy/lambda_mechanism_v19.py": "ce4469cdf73f7d9c8d4083d19c7053518a0c6ed746ba17ab50b1104e716667d9",
+    "legacy/rtg_data_v26.py": "443fb363837fa8936da1139167774c114733bbb390720445dbd2d121fc2449c5",
+    "legacy/lambda_mechanism_v17.py": "f45d5b3c678e526ddf8b95c82bd03c5806912e6cfda01636526defce7a9caef1",
+    "legacy/lambda_rtg_v27.py": "9a666805b4f90302c870b8ae0ccd5d8fa0ea70809b899252505397a2b6c04ecb",
+    "legacy/lambda_mechanism_v23.py": "8aaaa4d9c82d58cf547c40928a094b335601b881b204b423cdb7ef55daf36bd7",
+    "legacy/joint_evaluation_v27.py": "a148204717f18607143bdc3f87cfc464da690a92a1fa8bc8977f8bd4b3e69214",
+    "legacy/lambda_mechanism_v26.py": "048f481c9d5a1be16cd0ce21fefc5f9f22257edd96317edb320732c440d356af",
+    "legacy/lambda_mechanism_v16.py": "5b0ac378500bc97df551ab435fa7e6dfe8ef76c9436f58401d1bf4b65953d645",
+    "inputs/data/processed/full_universe_masked/wrds_sp500_full_masked_compact_20120101_20241231.npz": "97e28a72f7ae48294de5a368a876f6f8a5b809301b6211770e8eaa127890fe07",
+    "inputs/data/processed/full_universe_masked/wrds_sp500_full_masked_compact_20120101_20241231_metadata.json": "09e428f46098652a4a7a0d298b2e6d0ede579f39e6e8cea2873f956ca3f55498"
+  },
+  "source_commit": "2dff581b87c130d89e31a77c7cdcf86bc8ac3052",
+  "source_worktree_status": " M PDFs/La_Grange_Decision_Transformer_Anwar_Yanglet_2026.pdf\n M lambda_dt_controllability_v29.ipynb\n?? v30_cbs/\n",
+  "input_mode": "full_universe_cache",
+  "limitation": "Prepared cache inherits earlier missing/delisting-return handling; no new data-quality claim.",
+  "license": "Private research data. Verify WRDS/CBS storage authorization before transfer."
+}

@@ -24,3 +24,25 @@ data/processed/*teacher*_cache/
 *.synctex.gz
 *.fdb_latexmk
 *.fls
+
+# Licensed WRDS data and CBS mirrors: never commit
+data/wrds_2025/
+cbs_mirror/
+lambda-dt-v33-results/
+v33/results/
+v33/logs/
+v33/sim/results/
+v33/sim/logs/
+
+# WRDS-derived results and payload data copies (V30-V33): keep local / on CBS only
+lambda-dt-v30-results/
+lambda-dt-v31-results/
+lambda-dt-v32-results/
+*/payload/inputs/
+v31_cbs/results/
+v31_cbs/exports/
+v32/sim/results/
+v32/sim/logs/
+*.lock
+Untitled*.ipynb
+progress_report/semester_report/build.log

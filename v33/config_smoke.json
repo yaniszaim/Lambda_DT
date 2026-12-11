@@ -1,0 +1,602 @@
+{
+ "campaign": "v33_smoke",
+ "description": "V33 on the Mac CPU: Phase 0 corrections (controllers, goal scheduler, loss limit, selection, data audit), Phase 1 no-training analyses (Yubo Q1-Q5, return-label reliability, volatility-targeting baselines), Phase 2 new training (adjustable-cash teachers, anchored teachers, return-command students, goals, H2 rescue), and simulator modules (S-B fixed, S-D2 within-label law, Q6).",
+ "seeds": [
+  42,
+  84
+ ],
+ "risk_multiplier": 6,
+ "train_lambdas": [
+  0.05,
+  0.2,
+  1.0,
+  5.0,
+  20.0
+ ],
+ "dense_lambdas": [
+  0.05,
+  0.0823774,
+  0.135721,
+  0.223607,
+  0.368403,
+  0.606962,
+  1.0,
+  1.64755,
+  2.71442,
+  4.47214,
+  7.36806,
+  12.1392,
+  20.0
+ ],
+ "goal_fractions": [
+  0.1,
+  0.5,
+  0.9
+ ],
+ "single_goal_fractions": [
+  0.1,
+  0.3,
+  0.5,
+  0.7,
+  0.9
+ ],
+ "costs_bps": [
+  0,
+  2,
+  5,
+  10,
+  20
+ ],
+ "primary_cost_bps": 5,
+ "folds": [
+  {
+   "name": "f2017",
+   "train_cutoff": "2015-12-31",
+   "validation_start": "2016-01-01",
+   "validation_end": "2016-12-31",
+   "test_start": "2017-01-01",
+   "test_end": "2018-12-31"
+  }
+ ],
+ "v31": {
+  "root": "/Users/yaniszaim/Desktop/DT Research/v33",
+  "campaign": "prep",
+  "export": "/Users/yaniszaim/Desktop/DT Research/lambda-dt-v31-results/v31_batch1_01_20261123_201620",
+  "seeds": [
+   42,
+   84,
+   126
+  ]
+ },
+ "prep": {
+  "root": "/Users/yaniszaim/Desktop/DT Research/v33/results/prep"
+ },
+ "v32": {
+  "export": "/Users/yaniszaim/Desktop/DT Research/lambda-dt-v32-results/v32_hist_01_20261128_130046",
+  "mirror": "/Users/yaniszaim/Desktop/DT Research/cbs_mirror/v32_h1"
+ },
+ "controllers": {
+  "targets": [
+   0.08,
+   0.1,
+   0.12,
+   0.14
+  ],
+  "losses": [
+   "variance",
+   "breach"
+  ],
+  "eta": {
+   "variance": [
+    0.02,
+    0.05
+   ],
+   "breach": [
+    0.5,
+    1.0
+   ]
+  },
+  "breach_alpha": 0.05,
+  "variance_cap": 25.0,
+  "cash_extension": 2.0,
+  "start_lambda": 1.0,
+  "cash_only_lambdas": [
+   0.05,
+   1.0
+  ],
+  "exante_lambda": 0.05
+ },
+ "h1": {
+  "rules": [
+   {},
+   {
+    "partial": 0.5
+   },
+   {
+    "partial": 0.25
+   },
+   {
+    "partial": 0.125
+   },
+   {
+    "partial": 0.0625
+   },
+   {
+    "band": 0.001
+   },
+   {
+    "band": 0.0025
+   },
+   {
+    "band": 0.005
+   },
+   {
+    "every": 5
+   },
+   {
+    "every": 21
+   },
+   {
+    "ema": 5
+   },
+   {
+    "ema": 21
+   },
+   {
+    "ema": 5,
+    "partial": 0.25
+   },
+   {
+    "partial": 0.25,
+    "band": 0.0025
+   }
+  ]
+ },
+ "b2": {
+  "budgets": [
+   0.08,
+   0.1,
+   0.12,
+   0.14,
+   0.16,
+   0.18
+  ],
+  "eta_variance": 0.05,
+  "eta_breach": 1.0,
+  "loss_limit": 0.05,
+  "loss_limit_window": 21,
+  "loss_limit_alpha": 0.05,
+  "eta_loss_limit": 1.0,
+  "turnover_budgets": [
+   5,
+   10
+  ],
+  "eta_turnover": 0.02,
+  "turnover_cap": 20.0,
+  "cushion_limits": [
+   0.1,
+   0.15,
+   0.2
+  ]
+ },
+ "a1": {
+  "goals": {
+   "63": [
+    0.025,
+    0.05,
+    0.1
+   ],
+   "126": [
+    0.05,
+    0.1,
+    0.2
+   ]
+  },
+  "start_every": 21,
+  "exposures": 21,
+  "wealth_range": [
+   0.6,
+   1.8
+  ],
+  "wealth_points": 241,
+  "prior_annual_return": 0.06,
+  "shrink": 0.5
+ },
+ "audit": {
+  "legacy_raw": "/Users/yaniszaim/Desktop/DT Research/data/raw/wrds_sp500_daily_raw_all_permnos.csv",
+  "ciz_2024_2025": "/Users/yaniszaim/Desktop/DT Research/data/wrds_2025/crsp_dsf_v2_sp500_20240101_20251231.parquet"
+ },
+ "p1": {
+  "bootstrap": 20,
+  "window_stride": 5
+ },
+ "p2": {
+  "two_fund": {
+   "lambda_ref": 1.0,
+   "banks": [
+    "tf2",
+    "tfa"
+   ],
+   "seeds": [
+    42
+   ]
+  },
+  "goals": {
+   "designs": [
+    {
+     "name": "v32_design_fixed_lookup",
+     "shrink": 0.5,
+     "prior_annual_return": 0.06,
+     "start_every": 21
+    },
+    {
+     "name": "conservative_nonoverlapping",
+     "shrink": 0.25,
+     "prior_annual_return": 0.04,
+     "start_every": "horizon"
+    }
+   ]
+  },
+  "return_command": {
+   "labels": [
+    "atg",
+    "prt"
+   ],
+   "seeds": [
+    42
+   ],
+   "gate": {
+    "min_lower_bound": -1000000000.0,
+    "min_ratio_to_rtg": 0.0
+   }
+  },
+  "h2": {
+   "kappas": [
+    0.0,
+    1.0,
+    10.0,
+    100.0
+   ],
+   "signals": [
+    "factor"
+   ],
+   "noise": [
+    0.0
+   ],
+   "behavior_seeds": [
+    17
+   ],
+   "iterations_first": 5,
+   "iterations_warm": 5,
+   "processes": 1,
+   "controller_lambdas": [
+    1.0,
+    20.0
+   ],
+   "turnover_budgets": [
+    5,
+    10
+   ],
+   "eta_turnover": 0.02,
+   "turnover_cap": 20.0,
+   "aim_half_life": 10,
+   "folds": [
+    "f2017"
+   ],
+   "seeds": [
+    42
+   ],
+   "dagger_rounds": 1,
+   "dagger_updates": 4,
+   "dagger_share": 0.5
+  }
+ },
+ "sim": {
+  "campaign": "v33_sim",
+  "description": "V32 simulator half (Mac CPU): S-D controllability law, S-B lambda vs cash, S-A goals, S-F trading costs, S-E lambda recovery.",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "train_lambdas": [
+   0.05,
+   0.2,
+   1.0,
+   5.0,
+   20.0
+  ],
+  "dense_lambdas": [
+   0.05,
+   0.0823774,
+   0.135721,
+   0.223607,
+   0.368403,
+   0.606962,
+   1.0,
+   1.64755,
+   2.71442,
+   4.47214,
+   7.36806,
+   12.1392,
+   20.0
+  ],
+  "gamma0": 3.0,
+  "market": {
+   "assets": 5,
+   "beta": [
+    0.6,
+    1.4
+   ],
+   "idio": [
+    0.01,
+    0.018
+   ],
+   "factor_vol": 0.01,
+   "crisis_mult": 1.5,
+   "p_crisis": 0.02,
+   "p_calm": 0.1,
+   "premium": 0.0003,
+   "premium_slope": 1.0,
+   "alpha_phi": 0.95,
+   "alpha_sd": 0.0004,
+   "signal_noise": 0.0004
+  },
+  "sd": {
+   "path_length": 400,
+   "teachers": 40,
+   "burn_in": 50,
+   "train_panels": 6,
+   "val_panels": 2,
+   "context": 8,
+   "hidden": 64,
+   "batch": 128,
+   "updates": 1500,
+   "lr": 0.001,
+   "rho": {
+    "starts": 30,
+    "behaviors": 40,
+    "forks": 8
+   },
+   "eval": {
+    "starts": 40,
+    "forks": 16
+   },
+   "grid": {
+    "dispersion": [
+     "none",
+     "low",
+     "high"
+    ],
+    "persistence": [
+     0,
+     1
+    ],
+    "noise": [
+     1.0,
+     2.0
+    ],
+    "horizon": [
+     10,
+     40
+    ]
+   },
+   "mapping": {
+    "starts": 20,
+    "behaviors": 20,
+    "forks": 4
+   }
+  },
+  "sb": {
+   "market": {
+    "assets": 8,
+    "beta": [
+     0.5,
+     1.5
+    ],
+    "idio": [
+     0.008,
+     0.02
+    ]
+   },
+   "path_length": 80,
+   "train_panels": 1,
+   "context": 8,
+   "updates": 20,
+   "validation_steps": 100,
+   "test_worlds": 2,
+   "test_steps": 200,
+   "budget_multiples": [
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5
+   ]
+  },
+  "controllers": {
+   "eta_variance": 0.05,
+   "variance_cap": 25.0,
+   "cash_extension": 2.0,
+   "start_lambda": 1.0
+  },
+  "sa": {
+   "markets": {
+    "plus": {
+     "mu": 0.06,
+     "sigma": 0.16
+    },
+    "zero": {
+     "mu": 0.0,
+     "sigma": 0.16
+    }
+   },
+   "horizon": 63,
+   "exposures": 21,
+   "wealth_range": [
+    0.6,
+    1.6
+   ],
+   "wealth_points": 241,
+   "train_goals": [
+    1.0,
+    1.02,
+    1.04,
+    1.06,
+    1.08,
+    1.1,
+    1.12
+   ],
+   "episodes": 3000,
+   "teacher_noise": 0.03,
+   "context": 8,
+   "updates": 1500,
+   "eval_goals": [
+    1.02,
+    1.05,
+    1.08,
+    1.1
+   ],
+   "eval_paths": 4000
+  },
+  "sf": {
+   "arms": [
+    "tf_prev",
+    "mlp_prev",
+    "tf_noprev",
+    "tf_prev_dagger",
+    "lam_rule"
+   ],
+   "assets": 5,
+   "vol": 0.01,
+   "mu_sd": 0.0003,
+   "phi": [
+    0.9,
+    0.99
+   ],
+   "delta": 0.99,
+   "gammas": [
+    2.0,
+    8.0,
+    32.0
+   ],
+   "kappas": [
+    0.0,
+    1.0,
+    4.0,
+    16.0
+   ],
+   "train_paths": 4,
+   "path_length": 600,
+   "explore": 0.15,
+   "context": 8,
+   "updates": 1500,
+   "test_paths": 8,
+   "test_length": 800,
+   "burn_in": 50,
+   "rule_thetas": [
+    1.0,
+    0.5,
+    0.25,
+    0.1,
+    0.05
+   ]
+  },
+  "se": {
+   "assets": 60,
+   "funds": 300,
+   "quarters": 40,
+   "factor_vol": 0.08,
+   "mu_sd": 0.01,
+   "gamma0": 6.0,
+   "iters": 150,
+   "grid": 21,
+   "consensus_noise": 0.5,
+   "heterogeneity": [
+    0.0,
+    0.5,
+    1.0,
+    2.0
+   ]
+  },
+  "seeds_sb": [
+   0
+  ],
+  "seeds_sd2": [
+   0
+  ],
+  "sd2": {
+   "path_length": 80,
+   "teachers": 40,
+   "burn_in": 50,
+   "train_panels": 1,
+   "val_panels": 1,
+   "context": 8,
+   "hidden": 64,
+   "batch": 128,
+   "updates": 20,
+   "lr": 0.001,
+   "rho": {
+    "starts": 4,
+    "behaviors": 8,
+    "forks": 3
+   },
+   "eval": {
+    "starts": 4,
+    "forks": 3
+   },
+   "market": {
+    "signal_noise": 0.0004
+   },
+   "grid": {
+    "alpha_sd": [
+     0.0012
+    ],
+    "factor_vol": [
+     0.012
+    ],
+    "horizon": [
+     10
+    ]
+   },
+   "labels": [
+    "rtg",
+    "atg",
+    "prt",
+    "vtg"
+   ]
+  },
+  "q6": {
+   "tilt_scale": 0.0006,
+   "d_tr": [
+    -0.002
+   ],
+   "d_te": [
+    0.002
+   ],
+   "dispersion": [
+    "high"
+   ],
+   "horizon": 10,
+   "labels": [
+    "rtg",
+    "atg"
+   ],
+   "alpha_sd": 0.0008
+  }
+ },
+ "runtime": {
+  "threads": 1,
+  "checkpoint_updates": 320,
+  "max_hours": 30.0,
+  "inference_batch_size": 64,
+  "smoke": {
+   "epochs": 1,
+   "batches": 6,
+   "validation_every": 1,
+   "validation_samples": 24,
+   "train_log_samples": 24
+  },
+  "smoke_max_days": 30
+ }
+}

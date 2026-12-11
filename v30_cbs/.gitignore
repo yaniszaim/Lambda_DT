@@ -1,0 +1,15 @@
+__pycache__/
+.venv/
+.pytest_cache/
+.uv-cache/
+payload/
+payload.staging/
+stage.lock
+cluster-inspection.txt
+environment-installed.txt
+results/
+logs/
+jobs/
+exports/
+*.o[0-9]*
+*.e[0-9]*

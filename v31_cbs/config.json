@@ -1,0 +1,208 @@
+{
+  "campaign": "v31_batch1_01",
+  "description": "V31 Batch 1: walk-forward refits (4 folds x 6 arms x 3 seeds), continuous-calendar evaluation with costs, online lambda controllers, and read-only re-evaluation of V30 checkpoints.",
+  "seeds": [
+    42,
+    84,
+    126
+  ],
+  "risk_multiplier": 6,
+  "train_lambdas": [
+    0.05,
+    0.2,
+    1.0,
+    5.0,
+    20.0
+  ],
+  "dense_lambdas": [
+    0.05,
+    0.0823774,
+    0.135721,
+    0.223607,
+    0.368403,
+    0.606962,
+    1.0,
+    1.64755,
+    2.71442,
+    4.47214,
+    7.36806,
+    12.1392,
+    20.0
+  ],
+  "goal_fractions": [
+    0.1,
+    0.5,
+    0.9
+  ],
+  "single_goal_fractions": [
+    0.1,
+    0.3,
+    0.5,
+    0.7,
+    0.9
+  ],
+  "hindsight_weight": 0.1,
+  "costs_bps": [
+    0,
+    5,
+    10,
+    20
+  ],
+  "arm_order": [
+    "tf_lambda",
+    "tf_joint",
+    "tf_rtg",
+    "tf_vol",
+    "tf_hindsight",
+    "mlp_lambda"
+  ],
+  "arms": {
+    "tf_lambda": {
+      "architecture": "transformer",
+      "use_lambda": true,
+      "use_rtg": false,
+      "label": "return",
+      "loss": "imitation",
+      "question": "Reference: lambda-only DT (V30 design, re-fit per fold)"
+    },
+    "mlp_lambda": {
+      "architecture": "mlp",
+      "use_lambda": true,
+      "use_rtg": false,
+      "label": "return",
+      "loss": "imitation",
+      "question": "Does attention help over a matched-history MLP?"
+    },
+    "tf_joint": {
+      "architecture": "transformer",
+      "use_lambda": true,
+      "use_rtg": true,
+      "label": "return",
+      "loss": "imitation",
+      "question": "Joint lambda + RTG under the new protocol"
+    },
+    "tf_rtg": {
+      "architecture": "transformer",
+      "use_lambda": false,
+      "use_rtg": true,
+      "label": "return",
+      "loss": "imitation",
+      "question": "RTG-only arm under the new protocol (outcome label, return)"
+    },
+    "tf_vol": {
+      "architecture": "transformer",
+      "use_lambda": false,
+      "use_rtg": true,
+      "label": "variance",
+      "loss": "imitation",
+      "question": "D: outcome label for RISK (realized variance-to-go); theory predicts high controllability"
+    },
+    "tf_hindsight": {
+      "architecture": "transformer",
+      "use_lambda": true,
+      "use_rtg": false,
+      "label": "return",
+      "loss": "hindsight",
+      "question": "C: imitation + realized-utility term; can the student beat its teachers?"
+    }
+  },
+  "folds": [
+    {
+      "name": "f2017",
+      "train_cutoff": "2015-12-31",
+      "validation_start": "2016-01-01",
+      "validation_end": "2016-12-31",
+      "test_start": "2017-01-01",
+      "test_end": "2018-12-31"
+    },
+    {
+      "name": "f2019",
+      "train_cutoff": "2017-12-31",
+      "validation_start": "2018-01-01",
+      "validation_end": "2018-12-31",
+      "test_start": "2019-01-01",
+      "test_end": "2020-12-31"
+    },
+    {
+      "name": "f2021",
+      "train_cutoff": "2019-12-31",
+      "validation_start": "2020-01-01",
+      "validation_end": "2020-12-31",
+      "test_start": "2021-01-01",
+      "test_end": "2022-12-31"
+    },
+    {
+      "name": "f2023",
+      "train_cutoff": "2021-12-31",
+      "validation_start": "2022-01-01",
+      "validation_end": "2022-12-31",
+      "test_start": "2023-01-01",
+      "test_end": "2024-12-31"
+    }
+  ],
+  "historical": {
+    "assets": 500,
+    "epochs": 150,
+    "batches": 64,
+    "batch_size": 12,
+    "context": 30,
+    "horizon": 63,
+    "validation_every": 5,
+    "validation_samples": 960,
+    "learning_rate": 0.0001,
+    "minimum_lr": 1e-05,
+    "warmup_epochs": 10,
+    "weight_decay": 0.0002,
+    "gradient_clip": 0.5,
+    "state_noise": 0.001
+  },
+  "controllers": {
+    "targets": [
+      0.08,
+      0.1,
+      0.12,
+      0.14
+    ],
+    "losses": [
+      "variance",
+      "breach"
+    ],
+    "eta": {
+      "variance": [
+        0.02,
+        0.05
+      ],
+      "breach": [
+        0.5,
+        1.0
+      ]
+    },
+    "breach_alpha": 0.05,
+    "variance_cap": 25.0,
+    "cash_extension": 2.0,
+    "start_lambda": 1.0,
+    "cash_only_lambdas": [
+      0.05,
+      1.0
+    ],
+    "exante_lambda": 0.05
+  },
+  "v30": {
+    "enabled": true,
+    "root": "/shared/share_mala/ymz2108/lambda-dt-v30",
+    "campaign": "v30_selective_rtg_01",
+    "seeds": [
+      42,
+      84,
+      126
+    ],
+    "test_start": "2017-01-01",
+    "test_end": "2024-12-31"
+  },
+  "runtime": {
+    "threads": 4,
+    "checkpoint_updates": 32,
+    "max_hours": 20.0,
+    "inference_batch_size": 64
+  }
+}

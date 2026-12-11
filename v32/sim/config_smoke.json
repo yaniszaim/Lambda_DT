@@ -1,0 +1,214 @@
+{
+ "campaign": "v32_sim_smoke",
+ "description": "V32 simulator half (Mac CPU): S-D controllability law, S-B lambda vs cash, S-A goals, S-F trading costs, S-E lambda recovery.",
+ "seeds": [
+  0
+ ],
+ "train_lambdas": [
+  0.05,
+  0.2,
+  1.0,
+  5.0,
+  20.0
+ ],
+ "dense_lambdas": [
+  0.05,
+  0.0823774,
+  0.135721,
+  0.223607,
+  0.368403,
+  0.606962,
+  1.0,
+  1.64755,
+  2.71442,
+  4.47214,
+  7.36806,
+  12.1392,
+  20.0
+ ],
+ "gamma0": 3.0,
+ "market": {
+  "assets": 5,
+  "beta": [
+   0.6,
+   1.4
+  ],
+  "idio": [
+   0.01,
+   0.018
+  ],
+  "factor_vol": 0.01,
+  "crisis_mult": 1.5,
+  "p_crisis": 0.02,
+  "p_calm": 0.1,
+  "premium": 0.0003,
+  "premium_slope": 1.0,
+  "alpha_phi": 0.95,
+  "alpha_sd": 0.0004,
+  "signal_noise": 0.0004
+ },
+ "sd": {
+  "path_length": 40,
+  "teachers": 10,
+  "burn_in": 50,
+  "train_panels": 1,
+  "val_panels": 1,
+  "context": 8,
+  "hidden": 64,
+  "batch": 128,
+  "updates": 20,
+  "lr": 0.001,
+  "rho": {
+   "starts": 4,
+   "behaviors": 5,
+   "forks": 3
+  },
+  "eval": {
+   "starts": 4,
+   "forks": 3
+  },
+  "grid": {
+   "dispersion": [
+    "none",
+    "high"
+   ],
+   "persistence": [
+    1
+   ],
+   "noise": [
+    1.0
+   ],
+   "horizon": [
+    10
+   ]
+  },
+  "mapping": {
+   "starts": 3,
+   "behaviors": 3,
+   "forks": 2
+  }
+ },
+ "sb": {
+  "market": {
+   "assets": 8,
+   "beta": [
+    0.5,
+    1.5
+   ],
+   "idio": [
+    0.008,
+    0.02
+   ]
+  },
+  "path_length": 60,
+  "train_panels": 1,
+  "context": 8,
+  "updates": 20,
+  "validation_steps": 100,
+  "test_worlds": 2,
+  "test_steps": 150,
+  "budget_multiples": [
+   0.5,
+   0.75,
+   1.0,
+   1.25,
+   1.5
+  ]
+ },
+ "controllers": {
+  "eta_variance": 0.05,
+  "variance_cap": 25.0,
+  "cash_extension": 2.0,
+  "start_lambda": 1.0
+ },
+ "sa": {
+  "markets": {
+   "plus": {
+    "mu": 0.06,
+    "sigma": 0.16
+   },
+   "zero": {
+    "mu": 0.0,
+    "sigma": 0.16
+   }
+  },
+  "horizon": 63,
+  "exposures": 6,
+  "wealth_range": [
+   0.6,
+   1.6
+  ],
+  "wealth_points": 61,
+  "train_goals": [
+   1.0,
+   1.02,
+   1.04,
+   1.06,
+   1.08,
+   1.1,
+   1.12
+  ],
+  "episodes": 60,
+  "teacher_noise": 0.03,
+  "context": 8,
+  "updates": 20,
+  "eval_goals": [
+   1.05
+  ],
+  "eval_paths": 50
+ },
+ "sf": {
+  "arms": [
+   "tf_prev",
+   "mlp_prev",
+   "tf_noprev",
+   "tf_prev_dagger",
+   "lam_rule"
+  ],
+  "assets": 5,
+  "vol": 0.01,
+  "mu_sd": 0.0003,
+  "phi": [
+   0.9,
+   0.99
+  ],
+  "delta": 0.99,
+  "gammas": [
+   2.0,
+   8.0
+  ],
+  "kappas": [
+   0.0,
+   4.0
+  ],
+  "train_paths": 1,
+  "path_length": 60,
+  "explore": 0.15,
+  "context": 8,
+  "updates": 20,
+  "test_paths": 2,
+  "test_length": 80,
+  "burn_in": 10,
+  "rule_thetas": [
+   1.0,
+   0.5,
+   0.25,
+   0.1,
+   0.05
+  ]
+ },
+ "se": {
+  "assets": 60,
+  "funds": 40,
+  "quarters": 8,
+  "factor_vol": 0.08,
+  "mu_sd": 0.01,
+  "gamma0": 6.0,
+  "iters": 60,
+  "grid": 5,
+  "consensus_noise": 0.5,
+  "heterogeneity": [
+   1.0
+  ]
+ }
+}

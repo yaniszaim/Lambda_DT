@@ -1,0 +1,10 @@
+__pycache__/
+.venv
+payload/
+results/
+logs/
+exports/
+sim/results/
+sim/logs/
+*.o[0-9]*
+*.e[0-9]*
