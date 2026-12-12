@@ -1,0 +1,833 @@
+{
+ "_conventions": "All results are measured on every trading day from 2017-01-03 to 2024-12-27 (2,007 days in four two-year walk-forward test periods, each traded by models trained only on earlier data), net of 5 basis points per dollar traded, and averaged over training seeds. ret = average return and vol = volatility, both in % per year; mdd = worst peak-to-trough loss in %; sharpe = annualized return above cash divided by volatility; diff, lo, hi = Sharpe ratio minus equal weight's with a 95% stationary block-bootstrap interval (21-day blocks); cash in %. Equal weight holds each of about 500 stocks at the same weight plus 5% cash, rebalanced daily. Command labels: rtg = return-to-go, atg = alpha-to-go (return above the market), prt = planned return-to-go, vtg = realized volatility-to-go. Controller results apply each rule to the equal-weight portfolio (budgets 8-18% annual volatility; ours = our controller, ewma = standard volatility targeting, mm = Moreira-Muir); controller_sharpe_minus_baselines gives [diff, lo, hi]. Goal keys are <deadline in trading days>_<goal as a fraction>: hit_dp_exposure = our scheduler's success rate, predicted_hit_dp = its own forecast, hit_full = fully invested, hit_matched_constant = the same average risk held constant, episodes = non-overlapping windows per model. Execution rules are applied to the original model at lambda = 0.05: turnover = value traded per year divided by portfolio value; *_h1 = Sharpe before (gross) and after (net) costs.",
+ "test_days": 2007,
+ "test_start": "2017-01-03",
+ "test_end": "2024-12-27",
+ "equal_weight": {
+  "ret": 12.911067240248666,
+  "vol": 18.465776333163873,
+  "mdd": -38.68846642198369,
+  "sharpe": 0.591945149716233
+ },
+ "lambda_dial_original_fixed_cash": [
+  {
+   "index": 0.05,
+   "ret": 12.238,
+   "vol": 18.12,
+   "mdd": -37.534,
+   "sharpe": 0.566
+  },
+  {
+   "index": 0.0823774,
+   "ret": 12.118,
+   "vol": 17.947,
+   "mdd": -37.267,
+   "sharpe": 0.565
+  },
+  {
+   "index": 0.135721,
+   "ret": 11.981,
+   "vol": 17.732,
+   "mdd": -36.949,
+   "sharpe": 0.564
+  },
+  {
+   "index": 0.223607,
+   "ret": 11.84,
+   "vol": 17.474,
+   "mdd": -36.592,
+   "sharpe": 0.564
+  },
+  {
+   "index": 0.368403,
+   "ret": 11.721,
+   "vol": 17.172,
+   "mdd": -36.157,
+   "sharpe": 0.567
+  },
+  {
+   "index": 0.606962,
+   "ret": 11.661,
+   "vol": 16.837,
+   "mdd": -35.651,
+   "sharpe": 0.575
+  },
+  {
+   "index": 1.0,
+   "ret": 11.687,
+   "vol": 16.494,
+   "mdd": -35.151,
+   "sharpe": 0.588
+  },
+  {
+   "index": 1.64755,
+   "ret": 11.785,
+   "vol": 16.187,
+   "mdd": -34.791,
+   "sharpe": 0.606
+  },
+  {
+   "index": 2.71442,
+   "ret": 11.877,
+   "vol": 15.95,
+   "mdd": -34.64,
+   "sharpe": 0.62
+  },
+  {
+   "index": 4.47214,
+   "ret": 11.896,
+   "vol": 15.793,
+   "mdd": -34.629,
+   "sharpe": 0.628
+  },
+  {
+   "index": 7.36806,
+   "ret": 11.868,
+   "vol": 15.696,
+   "mdd": -34.671,
+   "sharpe": 0.63
+  },
+  {
+   "index": 12.1392,
+   "ret": 11.837,
+   "vol": 15.637,
+   "mdd": -34.722,
+   "sharpe": 0.63
+  },
+  {
+   "index": 20.0,
+   "ret": 11.815,
+   "vol": 15.6,
+   "mdd": -34.772,
+   "sharpe": 0.63
+  }
+ ],
+ "lambda_dial_adjustable_cash": [
+  {
+   "index": 0.05,
+   "ret": 12.7,
+   "vol": 17.65,
+   "mdd": -36.845,
+   "sharpe": 0.607,
+   "cash": 0.18299999833106995
+  },
+  {
+   "index": 0.0823774,
+   "ret": 12.68,
+   "vol": 17.617,
+   "mdd": -36.766,
+   "sharpe": 0.607,
+   "cash": 0.1940000057220459
+  },
+  {
+   "index": 0.135721,
+   "ret": 12.659,
+   "vol": 17.58,
+   "mdd": -36.682,
+   "sharpe": 0.607,
+   "cash": 0.2160000056028366
+  },
+  {
+   "index": 0.223607,
+   "ret": 12.636,
+   "vol": 17.538,
+   "mdd": -36.595,
+   "sharpe": 0.608,
+   "cash": 0.26899999380111694
+  },
+  {
+   "index": 0.368403,
+   "ret": 12.607,
+   "vol": 17.484,
+   "mdd": -36.506,
+   "sharpe": 0.608,
+   "cash": 0.4309999942779541
+  },
+  {
+   "index": 0.606962,
+   "ret": 12.537,
+   "vol": 17.381,
+   "mdd": -36.422,
+   "sharpe": 0.607,
+   "cash": 1.1080000400543213
+  },
+  {
+   "index": 1.0,
+   "ret": 12.284,
+   "vol": 17.052,
+   "mdd": -36.359,
+   "sharpe": 0.604,
+   "cash": 4.0
+  },
+  {
+   "index": 1.64755,
+   "ret": 11.58,
+   "vol": 15.827,
+   "mdd": -35.649,
+   "sharpe": 0.607,
+   "cash": 14.899999618530273
+  },
+  {
+   "index": 2.71442,
+   "ret": 9.8,
+   "vol": 11.386,
+   "mdd": -26.105,
+   "sharpe": 0.687,
+   "cash": 42.1609992980957
+  },
+  {
+   "index": 4.47214,
+   "ret": 7.553,
+   "vol": 7.569,
+   "mdd": -17.225,
+   "sharpe": 0.736,
+   "cash": 63.104000091552734
+  },
+  {
+   "index": 7.36806,
+   "ret": 5.966,
+   "vol": 5.101,
+   "mdd": -10.922,
+   "sharpe": 0.781,
+   "cash": 76.18000030517578
+  },
+  {
+   "index": 12.1392,
+   "ret": 4.645,
+   "vol": 3.29,
+   "mdd": -6.34,
+   "sharpe": 0.81,
+   "cash": 85.33799743652344
+  },
+  {
+   "index": 20.0,
+   "ret": 3.788,
+   "vol": 2.289,
+   "mdd": -3.966,
+   "sharpe": 0.79,
+   "cash": 90.06999969482422
+  }
+ ],
+ "adjustable_cash_vs_equal_weight_by_lambda": {
+  "0.05": {
+   "ret": 12.6998,
+   "vol": 17.6504,
+   "mdd": -36.8453,
+   "sharpe": 0.6073,
+   "diff": 0.0154,
+   "lo": -0.1182,
+   "hi": 0.1471
+  },
+  "0.0823774": {
+   "ret": 12.6803,
+   "vol": 17.6169,
+   "mdd": -36.7656,
+   "sharpe": 0.6074,
+   "diff": 0.0154,
+   "lo": -0.1222,
+   "hi": 0.1508
+  },
+  "0.135721": {
+   "ret": 12.659,
+   "vol": 17.5803,
+   "mdd": -36.6818,
+   "sharpe": 0.6074,
+   "diff": 0.0155,
+   "lo": -0.1273,
+   "hi": 0.1545
+  },
+  "0.223607": {
+   "ret": 12.6358,
+   "vol": 17.5385,
+   "mdd": -36.5946,
+   "sharpe": 0.6075,
+   "diff": 0.0156,
+   "lo": -0.1311,
+   "hi": 0.1588
+  },
+  "0.368403": {
+   "ret": 12.607,
+   "vol": 17.4841,
+   "mdd": -36.5056,
+   "sharpe": 0.6078,
+   "diff": 0.0158,
+   "lo": -0.1346,
+   "hi": 0.1641
+  },
+  "0.606962": {
+   "ret": 12.5367,
+   "vol": 17.3805,
+   "mdd": -36.4218,
+   "sharpe": 0.6074,
+   "diff": 0.0154,
+   "lo": -0.134,
+   "hi": 0.1669
+  },
+  "1": {
+   "ret": 12.2838,
+   "vol": 17.0524,
+   "mdd": -36.3588,
+   "sharpe": 0.6042,
+   "diff": 0.0123,
+   "lo": -0.1305,
+   "hi": 0.1657
+  },
+  "1.64755": {
+   "ret": 11.58,
+   "vol": 15.8273,
+   "mdd": -35.6494,
+   "sharpe": 0.6065,
+   "diff": 0.0146,
+   "lo": -0.1098,
+   "hi": 0.1911
+  },
+  "2.71442": {
+   "ret": 9.8005,
+   "vol": 11.3863,
+   "mdd": -26.1046,
+   "sharpe": 0.6868,
+   "diff": 0.0949,
+   "lo": -0.0301,
+   "hi": 0.2867
+  },
+  "4.47214": {
+   "ret": 7.5535,
+   "vol": 7.5689,
+   "mdd": -17.2249,
+   "sharpe": 0.7363,
+   "diff": 0.1444,
+   "lo": 0.0073,
+   "hi": 0.322
+  },
+  "7.36806": {
+   "ret": 5.9665,
+   "vol": 5.1007,
+   "mdd": -10.9222,
+   "sharpe": 0.7815,
+   "diff": 0.1895,
+   "lo": 0.0288,
+   "hi": 0.3575
+  },
+  "12.1392": {
+   "ret": 4.6453,
+   "vol": 3.2902,
+   "mdd": -6.3396,
+   "sharpe": 0.81,
+   "diff": 0.218,
+   "lo": 0.0007,
+   "hi": 0.4007
+  },
+  "20": {
+   "ret": 3.7881,
+   "vol": 2.2888,
+   "mdd": -3.9658,
+   "sharpe": 0.7898,
+   "diff": 0.1979,
+   "lo": -0.0598,
+   "hi": 0.3922
+  }
+ },
+ "cash_return_pct_per_year": 1.9803405040875077,
+ "rtg_requested_range_pct_21d": [
+  -2.218646169302387,
+  3.5756087665660976
+ ],
+ "rtg_achieved_range_pct_21d": [
+  1.0966360016691585,
+  1.1713810493929884
+ ],
+ "rtg_response_measured": -0.013558307185317182,
+ "volatility_command_response_measured": 0.12228971039288944,
+ "reliability_rho_estimated_before_training": {
+  "atg": {
+   "predicted_slope": 0.0296,
+   "slope_lo90": -0.0518,
+   "slope_hi90": 0.1213,
+   "slope_same_episode": 0.4278,
+   "slope_next_episode": 0.0296
+  },
+  "prt": {
+   "predicted_slope": 0.0258,
+   "slope_lo90": -0.5094,
+   "slope_hi90": 0.5112,
+   "slope_same_episode": 0.0258,
+   "slope_next_episode": 0.6587
+  },
+  "rtg": {
+   "predicted_slope": 0.0113,
+   "slope_lo90": -0.0283,
+   "slope_hi90": 0.0527,
+   "slope_same_episode": 0.2052,
+   "slope_next_episode": 0.0113
+  },
+  "vtg": {
+   "predicted_slope": 0.0921,
+   "slope_lo90": 0.0007,
+   "slope_hi90": 0.1972,
+   "slope_same_episode": 0.3704,
+   "slope_next_episode": 0.0921
+  }
+ },
+ "simulator_corr_predicted_vs_measured_within_label": {
+  "atg": 0.8913096392618767,
+  "prt": 0.6989743336183445,
+  "rtg": 0.8635770144296957,
+  "vtg": 0.5775843042262355
+ },
+ "simulator_corr_predicted_vs_measured_all_labels": 0.8521704253734433,
+ "simulator_mean_response_by_label": {
+  "prt": 0.661,
+  "rtg": 0.012,
+  "vtg": 0.843
+ },
+ "controller_first_day": "2018-01-02",
+ "share_of_days_over_10pct_budget": {
+  "ew": 0.9681093394077449,
+  "ours": 0.08769931662870159,
+  "ewma": 0.45558086560364464
+ },
+ "controller_share_of_days_over_budget": {
+  "ours_8": 0.1947608200455581,
+  "ours_10": 0.08769931662870159,
+  "ours_12": 0.0387243735763098,
+  "ours_14": 0.00968109339407745,
+  "ours_16": 0.0,
+  "ours_18": 0.0,
+  "ewma_8": 0.6417995444191344,
+  "ewma_10": 0.45558086560364464,
+  "ewma_12": 0.31662870159453305,
+  "ewma_14": 0.1958997722095672,
+  "ewma_16": 0.1252847380410023,
+  "ewma_18": 0.05239179954441914,
+  "mm_8": 0.0,
+  "mm_10": 0.0,
+  "mm_12": 0.0,
+  "mm_14": 0.0,
+  "mm_16": 0.0,
+  "mm_18": 0.0
+ },
+ "controller_performance_by_budget": {
+  "ours_8": {
+   "ret": 7.2792,
+   "vol": 7.7174,
+   "mdd": -9.1476,
+   "sharpe": 0.6866
+  },
+  "ours_10": {
+   "ret": 8.598,
+   "vol": 9.1606,
+   "mdd": -11.2869,
+   "sharpe": 0.7224
+  },
+  "ours_12": {
+   "ret": 9.4818,
+   "vol": 10.3765,
+   "mdd": -13.1251,
+   "sharpe": 0.7229
+  },
+  "ours_14": {
+   "ret": 10.3254,
+   "vol": 11.3548,
+   "mdd": -14.7303,
+   "sharpe": 0.7349
+  },
+  "ours_16": {
+   "ret": 10.9323,
+   "vol": 12.1578,
+   "mdd": -16.188,
+   "sharpe": 0.7363
+  },
+  "ours_18": {
+   "ret": 11.471,
+   "vol": 12.8309,
+   "mdd": -17.325,
+   "sharpe": 0.7397
+  },
+  "ewma_8": {
+   "ret": 6.6351,
+   "vol": 8.1836,
+   "mdd": -12.1853,
+   "sharpe": 0.5688
+  },
+  "ewma_10": {
+   "ret": 7.587,
+   "vol": 9.7927,
+   "mdd": -14.341,
+   "sharpe": 0.5725
+  },
+  "ewma_12": {
+   "ret": 8.876,
+   "vol": 11.1105,
+   "mdd": -16.0533,
+   "sharpe": 0.6206
+  },
+  "ewma_14": {
+   "ret": 9.818,
+   "vol": 12.1741,
+   "mdd": -17.9878,
+   "sharpe": 0.6438
+  },
+  "ewma_16": {
+   "ret": 10.4994,
+   "vol": 13.0248,
+   "mdd": -19.8039,
+   "sharpe": 0.6541
+  },
+  "ewma_18": {
+   "ret": 11.0821,
+   "vol": 13.6827,
+   "mdd": -21.3342,
+   "sharpe": 0.6652
+  },
+  "mm_8": {
+   "ret": 4.4527,
+   "vol": 6.2001,
+   "mdd": -10.1495,
+   "sharpe": 0.3988
+  },
+  "mm_10": {
+   "ret": 5.8252,
+   "vol": 7.9706,
+   "mdd": -10.6923,
+   "sharpe": 0.4824
+  },
+  "mm_12": {
+   "ret": 7.2044,
+   "vol": 9.5256,
+   "mdd": -13.157,
+   "sharpe": 0.5484
+  },
+  "mm_14": {
+   "ret": 8.2206,
+   "vol": 10.8154,
+   "mdd": -15.6189,
+   "sharpe": 0.577
+  },
+  "mm_16": {
+   "ret": 9.4286,
+   "vol": 11.83,
+   "mdd": -16.9971,
+   "sharpe": 0.6296
+  },
+  "mm_18": {
+   "ret": 10.1755,
+   "vol": 12.5771,
+   "mdd": -18.5889,
+   "sharpe": 0.6516
+  }
+ },
+ "controller_sharpe_minus_baselines": {
+  "ewma_8": [
+   0.11783009358696417,
+   -0.08614007494134468,
+   0.3352290392711195
+  ],
+  "ewma_10": [
+   0.1498720410204536,
+   -0.02194435491412508,
+   0.3437817674199162
+  ],
+  "ewma_12": [
+   0.10227759721053742,
+   -0.03864163983497135,
+   0.25862521303096897
+  ],
+  "ewma_14": [
+   0.09113316044017128,
+   -0.04054140864627568,
+   0.24107704316865258
+  ],
+  "ewma_16": [
+   0.08224798285043389,
+   -0.038543180058515134,
+   0.22366619026831125
+  ],
+  "ewma_18": [
+   0.07446952021286968,
+   -0.038716182755015975,
+   0.20824071566691404
+  ],
+  "mm_8": [
+   0.28785549044492653,
+   0.05457313577724911,
+   0.5276189447087527
+  ],
+  "mm_10": [
+   0.2400252513073302,
+   0.05213660224987147,
+   0.43900319204784344
+  ],
+  "mm_12": [
+   0.17450281525739952,
+   0.027124207077426427,
+   0.3357903771760869
+  ],
+  "mm_14": [
+   0.1579503336160748,
+   0.020320832023253587,
+   0.3000320863443391
+  ],
+  "mm_16": [
+   0.10671120155775449,
+   -0.018415090696994894,
+   0.23586657645516626
+  ],
+  "mm_18": [
+   0.0880807114656057,
+   -0.016506698591075872,
+   0.2040165408286375
+  ]
+ },
+ "goals": {
+  "63_0.025": {
+   "hit_dp_exposure": 0.7198,
+   "predicted_hit_dp": 0.7843,
+   "hit_full": 0.5361,
+   "hit_matched_constant": 0.2805,
+   "episodes": 11.8
+  },
+  "63_0.05": {
+   "hit_dp_exposure": 0.4163,
+   "predicted_hit_dp": 0.5569,
+   "hit_full": 0.3281,
+   "hit_matched_constant": 0.2559,
+   "episodes": 11.8
+  },
+  "63_0.1": {
+   "hit_dp_exposure": 0.1763,
+   "predicted_hit_dp": 0.2749,
+   "hit_full": 0.1561,
+   "hit_matched_constant": 0.1275,
+   "episodes": 11.8
+  },
+  "126_0.05": {
+   "hit_dp_exposure": 0.6356,
+   "predicted_hit_dp": 0.7067,
+   "hit_full": 0.4489,
+   "hit_matched_constant": 0.32,
+   "episodes": 5.4
+  },
+  "126_0.1": {
+   "hit_dp_exposure": 0.3333,
+   "predicted_hit_dp": 0.4611,
+   "hit_full": 0.2533,
+   "hit_matched_constant": 0.2533,
+   "episodes": 5.4
+  },
+  "126_0.2": {
+   "hit_dp_exposure": 0.0444,
+   "predicted_hit_dp": 0.1704,
+   "hit_full": 0.0356,
+   "hit_matched_constant": 0.0133,
+   "episodes": 5.4
+  }
+ },
+ "goal_models": 15,
+ "execution_rules": {
+  "daily": {
+   "turnover": 35.18821442127228,
+   "sharpe_net": 0.43388188813500417,
+   "sharpe_gross_h1": 0.5292718214664692,
+   "sharpe_net_h1": 0.4328383471231569
+  },
+  "every21": {
+   "turnover": 7.086381733417511,
+   "sharpe_net": 0.5512260219499235,
+   "sharpe_gross_h1": 0.5698183010840836,
+   "sharpe_net_h1": 0.5501693940301348
+  },
+  "partial0.25": {
+   "turnover": 13.526466026902199,
+   "sharpe_net": 0.4945547985387122,
+   "sharpe_gross_h1": 0.5311329525350855,
+   "sharpe_net_h1": 0.4937424855327877
+  },
+  "ema21": {
+   "turnover": 4.338601626455784,
+   "sharpe_net": 0.5661049212303556,
+   "sharpe_gross_h1": 0.577558073794774,
+   "sharpe_net_h1": 0.5656006678421465
+  }
+ },
+ "equal_weight_turnover_per_year": 2.62051485478878,
+ "performance_vs_equal_weight": {
+  "ew": {
+   "ret": 12.9111,
+   "vol": 18.4658,
+   "mdd": -38.6885,
+   "sharpe": 0.5919,
+   "diff": 0.0,
+   "lo": 0.0,
+   "hi": 0.0,
+   "name": "Equal weight (benchmark)"
+  },
+  "teacher": {
+   "ret": 6.5804,
+   "vol": 18.362,
+   "mdd": -39.6906,
+   "sharpe": 0.2505,
+   "diff": -0.3414,
+   "lo": -0.6475,
+   "hi": -0.1002,
+   "name": "Average mean-variance teacher, lambda=0.05, trading daily"
+  },
+  "orig_daily": {
+   "ret": 9.881,
+   "vol": 18.2092,
+   "mdd": -37.2841,
+   "sharpe": 0.4339,
+   "diff": -0.1581,
+   "lo": -0.3224,
+   "hi": -0.0354,
+   "name": "Original lambda-DT, lambda=0.05, trading daily"
+  },
+  "orig_ema": {
+   "ret": 12.238,
+   "vol": 18.1196,
+   "mdd": -37.5341,
+   "sharpe": 0.5661,
+   "diff": -0.0258,
+   "lo": -0.1295,
+   "hi": 0.0616,
+   "name": "Original lambda-DT, lambda=0.05, smoothed trading"
+  },
+  "mlp": {
+   "ret": 12.5147,
+   "vol": 18.0969,
+   "mdd": -37.3941,
+   "sharpe": 0.5821,
+   "diff": -0.0098,
+   "lo": -0.1063,
+   "hi": 0.0751,
+   "name": "Same with an MLP instead of the Transformer"
+  },
+  "tf2_1": {
+   "ret": 12.2838,
+   "vol": 17.0524,
+   "mdd": -36.3588,
+   "sharpe": 0.6042,
+   "diff": 0.0123,
+   "lo": -0.1305,
+   "hi": 0.1657,
+   "name": "Adjustable cash, lambda=1"
+  },
+  "tf2_4.47214": {
+   "ret": 7.5535,
+   "vol": 7.5689,
+   "mdd": -17.2249,
+   "sharpe": 0.7363,
+   "diff": 0.1444,
+   "lo": 0.0073,
+   "hi": 0.322,
+   "name": "Adjustable cash, lambda=4.47214"
+  },
+  "tf2_12.1392": {
+   "ret": 4.6453,
+   "vol": 3.2902,
+   "mdd": -6.3396,
+   "sharpe": 0.81,
+   "diff": 0.218,
+   "lo": 0.0007,
+   "hi": 0.4007,
+   "name": "Adjustable cash, lambda=12.1392"
+  },
+  "ours10": {
+   "ret": 8.598,
+   "vol": 9.1606,
+   "mdd": -11.2869,
+   "sharpe": 0.7224,
+   "diff": 0.1305,
+   "lo": -0.2973,
+   "hi": 0.5268,
+   "name": "EW + our controller (10%)"
+  },
+  "ewma10": {
+   "ret": 7.587,
+   "vol": 9.7927,
+   "mdd": -14.341,
+   "sharpe": 0.5725,
+   "diff": -0.0194,
+   "lo": -0.3609,
+   "hi": 0.2852,
+   "name": "EW + volatility targeting (10%)"
+  },
+  "mm10": {
+   "ret": 5.8252,
+   "vol": 7.9706,
+   "mdd": -10.6923,
+   "sharpe": 0.4824,
+   "diff": -0.1096,
+   "lo": -0.6241,
+   "hi": 0.343,
+   "name": "EW + Moreira-Muir (10%)"
+  },
+  "dt_lambda10": {
+   "ret": 8.4145,
+   "vol": 9.9515,
+   "mdd": -15.017,
+   "sharpe": 0.6465,
+   "diff": 0.0546,
+   "lo": -0.4395,
+   "hi": 0.5115,
+   "name": "lambda-DT + controller moving lambda (10%)"
+  },
+  "dt_cash10": {
+   "ret": 7.6028,
+   "vol": 8.74,
+   "mdd": -12.8981,
+   "sharpe": 0.6433,
+   "diff": 0.0514,
+   "lo": -0.4889,
+   "hi": 0.555,
+   "name": "lambda-DT + controller moving cash only (10%)"
+  }
+ },
+ "sp500_benchmark_before_costs": {
+  "note": "Computed from CRSP S&P 500 membership on the same 2,007 days, before trading costs; members per day: 505 (median).",
+  "cap_weighted": {
+   "ret": 15.7,
+   "cagr": 15.0,
+   "vol": 18.6,
+   "mdd": -33.5,
+   "sharpe": 0.74
+  },
+  "equal_weighted_members": {
+   "ret": 13.2,
+   "cagr": 11.9,
+   "vol": 19.6,
+   "mdd": -40.0,
+   "sharpe": 0.57
+  }
+ },
+ "controller_guarantee_checks_real_data": {
+  "note": "Long-run bound checked on real data: four test periods, all models, budgets of 8-18% and two loss types. clipped = a version capped at the all-cash end, which has no formal guarantee.",
+  "held": 3780,
+  "total": 3780,
+  "by_variant": [
+   {
+    "clipped": false,
+    "loss": "breach",
+    "checks": 1080,
+    "share_held": 1.0
+   },
+   {
+    "clipped": false,
+    "loss": "variance",
+    "checks": 1620,
+    "share_held": 1.0
+   },
+   {
+    "clipped": true,
+    "loss": "breach",
+    "checks": 540,
+    "share_held": 1.0
+   },
+   {
+    "clipped": true,
+    "loss": "variance",
+    "checks": 540,
+    "share_held": 1.0
+   }
+  ]
+ }
+}

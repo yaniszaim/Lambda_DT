@@ -83,9 +83,9 @@ ls results/v32_hist_01/failures 2>/dev/null        # normally empty; if not, cat
 ## 6. When `run.py status` shows 136/136: download (new Mac terminal)
 
 ```bash
-mkdir -p "/Users/yaniszaim/Desktop/DT Research/lambda-dt-v32-results"
-scp -r "ymz2108@researchfiles.gsb.columbia.edu:/shared/share_mala/ymz2108/lambda-dt-v32/exports/v32_hist_01_*" "/Users/yaniszaim/Desktop/DT Research/lambda-dt-v32-results/"
-scp "ymz2108@researchfiles.gsb.columbia.edu:/shared/share_mala/ymz2108/lambda-dt-v32/logs/*.log" "/Users/yaniszaim/Desktop/DT Research/lambda-dt-v32-results/"
+mkdir -p "/Users/yaniszaim/Desktop/DT Research/results/runs/v32"
+scp -r "ymz2108@researchfiles.gsb.columbia.edu:/shared/share_mala/ymz2108/lambda-dt-v32/exports/v32_hist_01_*" "/Users/yaniszaim/Desktop/DT Research/results/runs/v32/"
+scp "ymz2108@researchfiles.gsb.columbia.edu:/shared/share_mala/ymz2108/lambda-dt-v32/logs/*.log" "/Users/yaniszaim/Desktop/DT Research/results/runs/v32/"
 ```
 
 **What the export contains (tens of MB):**

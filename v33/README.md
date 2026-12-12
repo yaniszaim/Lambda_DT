@@ -18,7 +18,7 @@ Nothing here depends on CBS:
 - **Folds:** the four walk-forward folds were rebuilt locally from the same payload data cache and code as V31 (`prep_folds.py` → `results/prep/`).
   - **f2017, f2021, f2023:** bit-identical to V31 (same data signature).
   - **f2019:** identical up to floating-point rounding (`mse_scale` agrees to 8 significant digits).
-- **V31 and V32 inputs:** the V31/V32 exports in `lambda-dt-v31-results/` and `lambda-dt-v32-results/` are read-only inputs.
+- **V31 and V32 inputs:** the V31/V32 exports, now in `../results/runs/v31/` and `../results/runs/v32/`, are read-only inputs.
 
 Two inputs arrive later. The tasks that need them simply wait; the workers exit when nothing else is left.
 
@@ -57,5 +57,11 @@ rsync -av --prune-empty-dirs --include='*/' --include='targets.npz' --include='m
 
 - **Working results:** `results/v33_mac_01/` (licensed-data derived; gitignored).
 - **Summary:** when the last runnable task finishes, a worker writes `report/report.md` and `report/summary.json`.
-- **Export:** it also exports a compact copy to `../lambda-dt-v33-results/`. Market arrays, target weights, teacher actions and checkpoints stay in `results/`.
+- **Export:** it also exports a compact copy, now in `../results/runs/v33/`. Market arrays, target weights, teacher actions and checkpoints stay in `results/`.
 - **Re-running the report:** `python report_v33.py` at any time.
+
+**Paths after the December 2026 clean-up.** The exports and the CBS mirror moved from the repository
+root to `../results/runs/` (`v31/`, `v32/`, `v33/`, `cbs_mirror/`). `config.json`, `config_smoke.json`
+and `run.py` still name the old root-level folders on purpose: the campaign signature covers these
+files, so editing them would stop the finished `v33_mac_01` campaign from resuming. A new campaign
+should point to `results/runs/` instead.
